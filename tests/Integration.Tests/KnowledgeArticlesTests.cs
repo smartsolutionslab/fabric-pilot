@@ -40,7 +40,9 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
         {
             using var client = await aspire.CreateHostClientAsync(customer);
             (await SearchAsync(client, word)).ShouldBeEmpty();
-            using var read = await client.GetAsync(new Uri($"{Articles}/{id}", UriKind.Relative), TestContext.Current.CancellationToken);
+            using var read = await client.GetAsync(
+                new Uri($"{Articles}/{id}", UriKind.Relative),
+                TestContext.Current.CancellationToken);
             read.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         }
     }
@@ -94,9 +96,14 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
         var id = await WriteAsync(staff, $"Mail {before}", $"Old text {before}.");
         await PublishAsync(staff, id);
 
-        using var edited = await staff.PutAsJsonAsync(new Uri($"{Articles}/{id}", UriKind.Relative), new { title = $"Mail {after}", body = $"New text {after}." }, TestContext.Current.CancellationToken);
+        using var edited = await staff.PutAsJsonAsync(
+            new Uri($"{Articles}/{id}", UriKind.Relative),
+            new { title = $"Mail {after}", body = $"New text {after}." },
+            TestContext.Current.CancellationToken);
 
-        edited.StatusCode.ShouldBe(HttpStatusCode.NoContent, await edited.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        edited.StatusCode.ShouldBe(
+            HttpStatusCode.NoContent,
+            await edited.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         using var customer = await aspire.CreateHostClientAsync("visitor");
         (await SearchAsync(customer, after)).ShouldBe([id]);
         (await SearchAsync(customer, before)).ShouldBeEmpty();
@@ -111,7 +118,10 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
         var id = await WriteAsync(staff, $"Twice {UniqueWord()}", "Text.");
         await PublishAsync(staff, id);
 
-        using var again = await staff.PostAsync(new Uri($"{Articles}/{id}/publish", UriKind.Relative), null, TestContext.Current.CancellationToken);
+        using var again = await staff.PostAsync(
+            new Uri($"{Articles}/{id}/publish", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
 
         again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await again.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("knowledge.article-already-published");
@@ -122,7 +132,10 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
     {
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.PostAsJsonAsync(new Uri(Articles, UriKind.Relative), new { title = " ", body = "Text." }, TestContext.Current.CancellationToken);
+        using var response = await staff.PostAsJsonAsync(
+            new Uri(Articles, UriKind.Relative),
+            new { title = " ", body = "Text." },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("knowledge.invalid-title");
@@ -138,11 +151,24 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
         var id = await WriteAsync(staff, $"Staff only {UniqueWord()}", "Text.");
         using var client = await aspire.CreateHostClientAsync(user);
 
-        using var write = await client.PostAsJsonAsync(new Uri(Articles, UriKind.Relative), new { title = "Mine", body = "Text." }, TestContext.Current.CancellationToken);
-        using var edit = await client.PutAsJsonAsync(new Uri($"{Articles}/{id}", UriKind.Relative), new { title = "Mine", body = "Text." }, TestContext.Current.CancellationToken);
-        using var publish = await client.PostAsync(new Uri($"{Articles}/{id}/publish", UriKind.Relative), null, TestContext.Current.CancellationToken);
-        using var list = await client.GetAsync(new Uri(ManagedArticles, UriKind.Relative), TestContext.Current.CancellationToken);
-        using var read = await client.GetAsync(new Uri($"{ManagedArticles}/{id}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var write = await client.PostAsJsonAsync(
+            new Uri(Articles, UriKind.Relative),
+            new { title = "Mine", body = "Text." },
+            TestContext.Current.CancellationToken);
+        using var edit = await client.PutAsJsonAsync(
+            new Uri($"{Articles}/{id}", UriKind.Relative),
+            new { title = "Mine", body = "Text." },
+            TestContext.Current.CancellationToken);
+        using var publish = await client.PostAsync(
+            new Uri($"{Articles}/{id}/publish", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
+        using var list = await client.GetAsync(
+            new Uri(ManagedArticles, UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        using var read = await client.GetAsync(
+            new Uri($"{ManagedArticles}/{id}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         new[] { write.StatusCode, edit.StatusCode, publish.StatusCode, list.StatusCode, read.StatusCode }.ShouldAllBe(status => status == HttpStatusCode.Forbidden);
         (await JsonAsync(staff, $"{ManagedArticles}/{id}"))["state"]!.GetValue<string>().ShouldBe("Draft");
@@ -158,8 +184,14 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
         var publishing = PublishAsync(staff, id);
         await slowEmbeddings.Arrived.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
-        using var edit = await staff.PutAsJsonAsync(new Uri($"{Articles}/{id}", UriKind.Relative), new { title = $"Busy {word}", body = "Changed meanwhile." }, TestContext.Current.CancellationToken);
-        using var publishAgain = await staff.PostAsync(new Uri($"{Articles}/{id}/publish", UriKind.Relative), null, TestContext.Current.CancellationToken);
+        using var edit = await staff.PutAsJsonAsync(
+            new Uri($"{Articles}/{id}", UriKind.Relative),
+            new { title = $"Busy {word}", body = "Changed meanwhile." },
+            TestContext.Current.CancellationToken);
+        using var publishAgain = await staff.PostAsync(
+            new Uri($"{Articles}/{id}/publish", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
         slowEmbeddings.Dispose();
         await publishing;
 
@@ -184,7 +216,10 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
         }
 
         using var slowEmbeddings = aspire.Embeddings.Hold(word);
-        List<Task<HttpResponseMessage>> held = [.. articles.Take(ArticleLocks.Capacity).Select(id => staff.PostAsync(new Uri($"{Articles}/{id}/publish", UriKind.Relative), null, TestContext.Current.CancellationToken))];
+        List<Task<HttpResponseMessage>> held = [.. articles.Take(ArticleLocks.Capacity).Select(id => staff.PostAsync(
+            new Uri($"{Articles}/{id}/publish", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken))];
         using (var allHeld = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
         {
             while (slowEmbeddings.Waiting < ArticleLocks.Capacity)
@@ -193,7 +228,10 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
             }
         }
 
-        var extra = staff.PostAsync(new Uri($"{Articles}/{articles[^1]}/publish", UriKind.Relative), null, TestContext.Current.CancellationToken);
+        var extra = staff.PostAsync(
+            new Uri($"{Articles}/{articles[^1]}/publish", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
         await Task.WhenAny(extra, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         var searchedMeanwhile = await SharedPassagesAsync("tenant-a", $"Anchor {anchorWord} Searchable {anchorWord}.");
         slowEmbeddings.Dispose();
@@ -211,7 +249,9 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
 
         foreach (var (position, id) in articles.Take(ArticleLocks.Capacity).Index())
         {
-            (await SharedPassagesAsync("tenant-b", $"Held {word} {position} Text {word} {position}.")).ShouldHaveSingleItem().Key.ShouldBe($"knowledge/articles/{id}/0");
+            (await SharedPassagesAsync(
+                "tenant-b",
+                $"Held {word} {position} Text {word} {position}.")).ShouldHaveSingleItem().Key.ShouldBe($"knowledge/articles/{id}/0");
         }
     }
 
@@ -222,7 +262,9 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
     [InlineData("PUT", $"{Articles}/{AnyArticle}")]
     [InlineData("POST", $"{Articles}/{AnyArticle}/publish")]
     [InlineData("GET", $"{ManagedArticles}/{AnyArticle}")]
-    public async Task An_anonymous_caller_is_unauthorized(string method, string path)
+    public async Task An_anonymous_caller_is_unauthorized(
+        string method,
+        string path)
     {
         using var client = aspire.CreateHostClient();
         using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));
@@ -235,29 +277,52 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
     /// <summary>A word no other test or run uses, so a search finds only this test's articles.</summary>
     private static string UniqueWord() => $"w{Guid.CreateVersion7():N}";
 
-    private static async Task<Guid> WriteAsync(HttpClient staff, string title, string body)
+    private static async Task<Guid> WriteAsync(
+        HttpClient staff,
+        string title,
+        string body)
     {
-        using var response = await staff.PostAsJsonAsync(new Uri(Articles, UriKind.Relative), new { title, body }, TestContext.Current.CancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var response = await staff.PostAsJsonAsync(
+            new Uri(Articles, UriKind.Relative),
+            new { title, body },
+            TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return await response.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
     }
 
-    private static async Task PublishAsync(HttpClient staff, Guid id)
+    private static async Task PublishAsync(
+        HttpClient staff,
+        Guid id)
     {
-        using var response = await staff.PostAsync(new Uri($"{Articles}/{id}/publish", UriKind.Relative), null, TestContext.Current.CancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var response = await staff.PostAsync(
+            new Uri($"{Articles}/{id}/publish", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.NoContent,
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
-    private static async Task<IReadOnlyList<Guid>> SearchAsync(HttpClient client, string term)
+    private static async Task<IReadOnlyList<Guid>> SearchAsync(
+        HttpClient client,
+        string term)
     {
         var page = await JsonAsync(client, $"{Articles}?search={Uri.EscapeDataString(term)}&page=1&pageSize=100");
         return [.. page["items"]!.AsArray().Select(item => item!["id"]!.GetValue<Guid>())];
     }
 
-    private static async Task<JsonNode> JsonAsync(HttpClient client, string path)
+    private static async Task<JsonNode> JsonAsync(
+        HttpClient client,
+        string path)
     {
-        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var response = await client.GetAsync(
+            new Uri(path, UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
     }
 
@@ -265,9 +330,13 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
     /// The shared index as a use case of a tenant searches it (the drafted answers of #12 will): with the same fake
     /// embeddings the host was given, the nearest passage to an article's own text is that article's.
     /// </summary>
-    private async Task<IReadOnlyList<RetrievedPassage>> SharedPassagesAsync(string tenant, string query)
+    private async Task<IReadOnlyList<RetrievedPassage>> SharedPassagesAsync(
+        string tenant,
+        string query)
     {
-        var connectionString = await aspire.App.GetConnectionStringAsync("database", TestContext.Current.CancellationToken)
+        var connectionString = await aspire.App.GetConnectionStringAsync(
+            "database",
+            TestContext.Current.CancellationToken)
             ?? throw new InvalidOperationException("The AppHost's database has no connection string.");
         await using var dataSource = VectorTables.DataSource(connectionString);
         using var generator = new FakeEmbeddingGenerator(VectorTables.Dimensions);

@@ -23,23 +23,35 @@ public sealed class TenantUserEndpoints : IEndpoint
             .WithTags("Identity")
             .RequireAuthorization(IdentityPolicyNames.ManageUsers);
 
-        users.MapGet(string.Empty, async (Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new ListTenantUsers(page ?? Page.First, pageSize ?? PageSize.Default), cancellationToken)).ToHttpResult());
+        users.MapGet(
+            string.Empty,
+            async (Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(
+                    new ListTenantUsers(page ?? Page.First, pageSize ?? PageSize.Default),
+                    cancellationToken)).ToHttpResult());
 
-        users.MapPost(string.Empty, async (InvitationRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-        {
-            var (email, firstName, lastName, role) = request;
-            var inviteTenantUser = new InviteTenantUser(email, firstName, lastName, role, Caller.Of(user));
-            return (await dispatcher.SendAsync(inviteTenantUser, cancellationToken))
-                .ToHttpAnswer(id => TypedResults.Created($"/identity/users/{id}", id));
-        });
+        users.MapPost(
+            string.Empty,
+            async (InvitationRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            {
+                var (email, firstName, lastName, role) = request;
+                var inviteTenantUser = new InviteTenantUser(email, firstName, lastName, role, Caller.Of(user));
+                return (await dispatcher.SendAsync(inviteTenantUser, cancellationToken))
+                    .ToHttpAnswer(id => TypedResults.Created($"/identity/users/{id}", id));
+            });
 
-        users.MapPut("/{userId:guid}/role", async (Guid userId, RoleRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.SendAsync(new ChangeTenantUserRole(userId, request.Role, Caller.Of(user)), cancellationToken))
-                .ToHttpAnswer(_ => TypedResults.NoContent()));
+        users.MapPut(
+            "/{userId:guid}/role",
+            async (Guid userId, RoleRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.SendAsync(
+                    new ChangeTenantUserRole(userId, request.Role, Caller.Of(user)),
+                    cancellationToken))
+                    .ToHttpAnswer(_ => TypedResults.NoContent()));
 
-        users.MapPut("/{userId:guid}/invitation", async (Guid userId, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.SendAsync(new ResendInvitation(userId, Caller.Of(user)), cancellationToken))
-                .ToHttpAnswer(_ => TypedResults.NoContent()));
+        users.MapPut(
+            "/{userId:guid}/invitation",
+            async (Guid userId, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.SendAsync(new ResendInvitation(userId, Caller.Of(user)), cancellationToken))
+                    .ToHttpAnswer(_ => TypedResults.NoContent()));
     }
 }

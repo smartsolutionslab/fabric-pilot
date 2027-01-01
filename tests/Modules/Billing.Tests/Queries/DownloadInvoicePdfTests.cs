@@ -16,7 +16,9 @@ public class DownloadInvoicePdfTests
         store.Saved.Add(invoice);
         var renderer = new RecordingInvoicePdfRenderer(Pdf);
 
-        var result = await new DownloadInvoicePdfHandler(store, renderer).HandleAsync(new DownloadInvoicePdf(invoice.Id.Value), TestContext.Current.CancellationToken);
+        var result = await new DownloadInvoicePdfHandler(store, renderer).HandleAsync(
+            new DownloadInvoicePdf(invoice.Id.Value),
+            TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.FileName.ShouldBe("invoice-2026-0042.pdf");
@@ -32,7 +34,9 @@ public class DownloadInvoicePdfTests
         var renderer = new RecordingInvoicePdfRenderer(Pdf);
         var unknown = Guid.CreateVersion7();
 
-        var result = await new DownloadInvoicePdfHandler(store, renderer).HandleAsync(new DownloadInvoicePdf(unknown), TestContext.Current.CancellationToken);
+        var result = await new DownloadInvoicePdfHandler(store, renderer).HandleAsync(
+            new DownloadInvoicePdf(unknown),
+            TestContext.Current.CancellationToken);
 
         result.IsFailure.ShouldBeTrue();
         var notFound = result.Error.ShouldBeOfType<InvoiceNotFound>();

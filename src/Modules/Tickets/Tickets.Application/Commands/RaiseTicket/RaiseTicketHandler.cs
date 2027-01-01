@@ -8,10 +8,15 @@ namespace FabricPilot.Modules.Tickets.Application.Commands.RaiseTicket;
 /// Checks the ticket's rules before anything is stored, then uploads each file and saves the ticket last: a ticket
 /// is never saved without its files. A save that fails after the uploads leaves those files behind, unreferenced.
 /// </summary>
-public sealed class RaiseTicketHandler(ITicketStore tickets, IBlobStore blobs, TimeProvider time)
+public sealed class RaiseTicketHandler(
+    ITicketStore tickets,
+    IBlobStore blobs,
+    TimeProvider time)
     : ICommandHandler<RaiseTicket, Result<Guid, ApiError>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(RaiseTicket command, CancellationToken cancellationToken)
+    public async Task<Result<Guid, ApiError>> HandleAsync(
+        RaiseTicket command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -28,12 +33,13 @@ public sealed class RaiseTicketHandler(ITicketStore tickets, IBlobStore blobs, T
             description,
             Enum.Parse<TicketPriority>(priorityName),
             customer,
-            [.. files.Select(file => new AttachmentFile(file.Id, file.File.FileName, file.File.ContentType, file.File.Size))],
+            [.. files.Select(file => new AttachmentFile(
+                file.Id,
+                file.File.FileName,
+                file.File.ContentType,
+                file.File.Size))],
             time.GetUtcNow());
-        if (raised.IsFailure)
-        {
-            return Failure(TicketsFailures.From(raised.Error));
-        }
+        if (raised.IsFailure) return Failure(TicketsFailures.From(raised.Error));
 
         var ticket = raised.Value;
         foreach (var (id, file) in files)

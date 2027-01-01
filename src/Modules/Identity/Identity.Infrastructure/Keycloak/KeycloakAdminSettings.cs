@@ -43,7 +43,9 @@ public sealed record KeycloakAdminSettings
         };
     }
 
-    private static string Required(IConfiguration configuration, string key) =>
+    private static string Required(
+        IConfiguration configuration,
+        string key) =>
         configuration[$"{Section}:{key}"] is { Length: > 0 } value
             ? value
             : throw new InvalidOperationException($"{Section}:{key} is missing; the AppHost provides it.");

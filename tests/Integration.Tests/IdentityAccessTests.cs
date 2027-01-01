@@ -37,7 +37,9 @@ public class IdentityAccessTests(AspireFixture aspire)
     {
         using var developer = await aspire.CreateHostClientAsync("developer");
 
-        using var response = await developer.GetAsync(new Uri("/identity/users", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await developer.GetAsync(
+            new Uri("/identity/users", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -47,7 +49,10 @@ public class IdentityAccessTests(AspireFixture aspire)
     {
         using var developer = await aspire.CreateHostClientAsync("developer");
 
-        using var response = await developer.PostAsJsonAsync(new Uri("/identity/users", UriKind.Relative), new { email = NewAddress(), firstName = "New", lastName = "User", role = "customer-user" }, TestContext.Current.CancellationToken);
+        using var response = await developer.PostAsJsonAsync(
+            new Uri("/identity/users", UriKind.Relative),
+            new { email = NewAddress(), firstName = "New", lastName = "User", role = "customer-user" },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
@@ -58,7 +63,10 @@ public class IdentityAccessTests(AspireFixture aspire)
         var invited = await InviteAsync(TestContext.Current.CancellationToken);
         using var developer = await aspire.CreateHostClientAsync("developer");
 
-        using var response = await developer.PutAsJsonAsync(new Uri($"/identity/users/{invited}/role", UriKind.Relative), new { role = "customer-admin" }, TestContext.Current.CancellationToken);
+        using var response = await developer.PutAsJsonAsync(
+            new Uri($"/identity/users/{invited}/role", UriKind.Relative),
+            new { role = "customer-admin" },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
@@ -69,14 +77,19 @@ public class IdentityAccessTests(AspireFixture aspire)
         var invited = await InviteAsync(TestContext.Current.CancellationToken);
         using var developer = await aspire.CreateHostClientAsync("developer");
 
-        using var response = await developer.PutAsync(new Uri($"/identity/users/{invited}/invitation", UriKind.Relative), content: null, TestContext.Current.CancellationToken);
+        using var response = await developer.PutAsync(
+            new Uri($"/identity/users/{invited}/invitation", UriKind.Relative),
+            content: null,
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     [Theory]
     [MemberData(nameof(CustomerEndpoints))]
-    public async Task A_signed_in_user_who_is_not_a_customer_admin_is_forbidden(string method, string path)
+    public async Task A_signed_in_user_who_is_not_a_customer_admin_is_forbidden(
+        string method,
+        string path)
     {
         foreach (var user in new[] { "developer-b", "visitor", "staff" })
         {
@@ -90,7 +103,9 @@ public class IdentityAccessTests(AspireFixture aspire)
 
     [Theory]
     [MemberData(nameof(CustomerEndpoints))]
-    public async Task An_anonymous_caller_of_a_customer_endpoint_is_unauthorized(string method, string path)
+    public async Task An_anonymous_caller_of_a_customer_endpoint_is_unauthorized(
+        string method,
+        string path)
     {
         using var client = aspire.CreateHostClient();
 
@@ -104,7 +119,9 @@ public class IdentityAccessTests(AspireFixture aspire)
     {
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.GetAsync(new Uri("/identity/tenants/tenant-b/admins", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await staff.GetAsync(
+            new Uri("/identity/tenants/tenant-b/admins", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -114,7 +131,10 @@ public class IdentityAccessTests(AspireFixture aspire)
     {
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.PostAsJsonAsync(new Uri("/identity/tenants/tenant-b/admins", UriKind.Relative), new { email = NewAddress(), firstName = "New", lastName = "Admin" }, TestContext.Current.CancellationToken);
+        using var response = await staff.PostAsJsonAsync(
+            new Uri("/identity/tenants/tenant-b/admins", UriKind.Relative),
+            new { email = NewAddress(), firstName = "New", lastName = "Admin" },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
@@ -127,7 +147,10 @@ public class IdentityAccessTests(AspireFixture aspire)
         using var staff = await aspire.CreateHostClientAsync("staff");
 
         // Granting the role tenant-b-admin holds already: allowed, and it leaves the realm as it was for the other tests.
-        using var response = await staff.PutAsJsonAsync(new Uri($"/identity/tenants/tenant-b/admins/{tenantBAdmin}/role", UriKind.Relative), new { role = "customer-admin" }, cancellationToken);
+        using var response = await staff.PutAsJsonAsync(
+            new Uri($"/identity/tenants/tenant-b/admins/{tenantBAdmin}/role", UriKind.Relative),
+            new { role = "customer-admin" },
+            cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await realm.FindAsync("tenant-b-admin", cancellationToken))!.MappedRoles.ShouldContain("customer-admin");
@@ -135,7 +158,9 @@ public class IdentityAccessTests(AspireFixture aspire)
 
     [Theory]
     [MemberData(nameof(StaffEndpoints))]
-    public async Task A_signed_in_user_who_is_not_staff_is_forbidden(string method, string path)
+    public async Task A_signed_in_user_who_is_not_staff_is_forbidden(
+        string method,
+        string path)
     {
         foreach (var user in new[] { "developer", "tenant-b-admin", "visitor" })
         {
@@ -149,7 +174,9 @@ public class IdentityAccessTests(AspireFixture aspire)
 
     [Theory]
     [MemberData(nameof(StaffEndpoints))]
-    public async Task An_anonymous_caller_of_a_staff_endpoint_is_unauthorized(string method, string path)
+    public async Task An_anonymous_caller_of_a_staff_endpoint_is_unauthorized(
+        string method,
+        string path)
     {
         using var client = aspire.CreateHostClient();
 
@@ -160,7 +187,11 @@ public class IdentityAccessTests(AspireFixture aspire)
 
     private static string NewAddress() => $"access-{Guid.CreateVersion7():N}@example.com";
 
-    private static Task<HttpResponseMessage> SendAsync(HttpClient client, string method, string path, object body)
+    private static Task<HttpResponseMessage> SendAsync(
+        HttpClient client,
+        string method,
+        string path,
+        object body)
     {
         var uri = new Uri(path, UriKind.Relative);
         return method switch
@@ -176,7 +207,10 @@ public class IdentityAccessTests(AspireFixture aspire)
     {
         var email = NewAddress();
         using var developer = await aspire.CreateHostClientAsync("developer");
-        using var response = await developer.PostAsJsonAsync(new Uri("/identity/users", UriKind.Relative), new { email, firstName = "New", lastName = "User", role = "customer-user" }, cancellationToken);
+        using var response = await developer.PostAsJsonAsync(
+            new Uri("/identity/users", UriKind.Relative),
+            new { email, firstName = "New", lastName = "User", role = "customer-user" },
+            cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await realm.IdOfAsync(email, cancellationToken);
     }

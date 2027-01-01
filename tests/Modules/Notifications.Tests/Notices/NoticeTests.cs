@@ -13,7 +13,14 @@ public class NoticeTests
         var causingEvent = Guid.CreateVersion7();
         var ticketId = Guid.CreateVersion7();
 
-        var notice = Notice.OfStatusChange(id, causingEvent, "customer-1", ticketId, "Printer offline", "Resolved", CreatedAt);
+        var notice = Notice.OfStatusChange(
+            id,
+            causingEvent,
+            "customer-1",
+            ticketId,
+            "Printer offline",
+            "Resolved",
+            CreatedAt);
 
         notice.Id.ShouldBe(id);
         notice.CausingEvent.ShouldBe(causingEvent);
@@ -27,7 +34,14 @@ public class NoticeTests
     [Fact]
     public void A_notice_marked_emailed_stays_emailed_from_that_time()
     {
-        var notice = Notice.OfStatusChange(NoticeId.New(), Guid.CreateVersion7(), "customer-1", Guid.CreateVersion7(), "Printer offline", "Resolved", CreatedAt);
+        var notice = Notice.OfStatusChange(
+            NoticeId.New(),
+            Guid.CreateVersion7(),
+            "customer-1",
+            Guid.CreateVersion7(),
+            "Printer offline",
+            "Resolved",
+            CreatedAt);
 
         notice.MarkEmailed(CreatedAt.AddSeconds(2));
 
@@ -40,13 +54,27 @@ public class NoticeTests
     [InlineData(" ")]
     public void A_notice_without_a_recipient_is_a_bug(string recipient)
     {
-        Should.Throw<ArgumentException>(() => Notice.OfStatusChange(NoticeId.New(), Guid.CreateVersion7(), recipient, Guid.CreateVersion7(), "Printer offline", "Resolved", CreatedAt));
+        Should.Throw<ArgumentException>(() => Notice.OfStatusChange(
+            NoticeId.New(),
+            Guid.CreateVersion7(),
+            recipient,
+            Guid.CreateVersion7(),
+            "Printer offline",
+            "Resolved",
+            CreatedAt));
     }
 
     [Fact]
     public void An_unemailed_notice_is_claimed_for_e_mail_once_until_the_claim_lapses()
     {
-        var notice = Notice.OfStatusChange(NoticeId.New(), Guid.CreateVersion7(), "customer-1", Guid.CreateVersion7(), "Printer offline", "Resolved", CreatedAt);
+        var notice = Notice.OfStatusChange(
+            NoticeId.New(),
+            Guid.CreateVersion7(),
+            "customer-1",
+            Guid.CreateVersion7(),
+            "Printer offline",
+            "Resolved",
+            CreatedAt);
 
         notice.TryClaimEmail(CreatedAt).ShouldBeTrue();
         notice.TryClaimEmail(CreatedAt.Add(Notice.EmailClaimLease).AddTicks(-1)).ShouldBeFalse();
@@ -56,7 +84,14 @@ public class NoticeTests
     [Fact]
     public void A_released_claim_lets_the_next_delivery_claim_at_once()
     {
-        var notice = Notice.OfStatusChange(NoticeId.New(), Guid.CreateVersion7(), "customer-1", Guid.CreateVersion7(), "Printer offline", "Resolved", CreatedAt);
+        var notice = Notice.OfStatusChange(
+            NoticeId.New(),
+            Guid.CreateVersion7(),
+            "customer-1",
+            Guid.CreateVersion7(),
+            "Printer offline",
+            "Resolved",
+            CreatedAt);
         notice.TryClaimEmail(CreatedAt).ShouldBeTrue();
 
         notice.ReleaseEmailClaim();
@@ -67,7 +102,14 @@ public class NoticeTests
     [Fact]
     public void An_emailed_notice_is_never_claimed_again()
     {
-        var notice = Notice.OfStatusChange(NoticeId.New(), Guid.CreateVersion7(), "customer-1", Guid.CreateVersion7(), "Printer offline", "Resolved", CreatedAt);
+        var notice = Notice.OfStatusChange(
+            NoticeId.New(),
+            Guid.CreateVersion7(),
+            "customer-1",
+            Guid.CreateVersion7(),
+            "Printer offline",
+            "Resolved",
+            CreatedAt);
         notice.TryClaimEmail(CreatedAt).ShouldBeTrue();
         notice.MarkEmailed(CreatedAt);
 

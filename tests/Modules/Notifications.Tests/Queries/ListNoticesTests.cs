@@ -24,7 +24,9 @@ public class ListNoticesTests
 
         PageSize.TryFrom(1, out var one).ShouldBeTrue();
         using var tenant = TenantScope.Begin("tenant-a");
-        var result = await new ListNoticesHandler(store).HandleAsync(new ListNotices("customer-1", Page.First, one), TestContext.Current.CancellationToken);
+        var result = await new ListNoticesHandler(store).HandleAsync(
+            new ListNotices("customer-1", Page.First, one),
+            TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.TotalCount.ShouldBe(2);
@@ -40,12 +42,24 @@ public class ListNoticesTests
     [Fact]
     public async Task A_customer_with_no_notices_sees_an_empty_page()
     {
-        var result = await new ListNoticesHandler(new InMemoryNoticeStore()).HandleAsync(new ListNotices("customer-1", Page.First, PageSize.Default), TestContext.Current.CancellationToken);
+        var result = await new ListNoticesHandler(new InMemoryNoticeStore()).HandleAsync(
+            new ListNotices("customer-1", Page.First, PageSize.Default),
+            TestContext.Current.CancellationToken);
 
         result.Value.Items.ShouldBeEmpty();
         result.Value.TotalCount.ShouldBe(0);
     }
 
-    private static Notice Notice(string recipient, string ticketSubject, DateTimeOffset createdAt) =>
-        Domain.Notices.Notice.OfStatusChange(NoticeId.New(), Guid.CreateVersion7(), recipient, Guid.CreateVersion7(), ticketSubject, "Resolved", createdAt);
+    private static Notice Notice(
+        string recipient,
+        string ticketSubject,
+        DateTimeOffset createdAt) =>
+        Domain.Notices.Notice.OfStatusChange(
+            NoticeId.New(),
+            Guid.CreateVersion7(),
+            recipient,
+            Guid.CreateVersion7(),
+            ticketSubject,
+            "Resolved",
+            createdAt);
 }

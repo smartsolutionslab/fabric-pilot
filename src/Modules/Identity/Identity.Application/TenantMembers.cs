@@ -10,13 +10,19 @@ public static class TenantMembers
     /// The user, when they are a member of exactly this tenant's group and of no other group, and not staff; None for
     /// everyone else, including users the realm does not have.
     /// </summary>
-    public static async Task<Option<TenantUser>> FindAsync(ITenantUserDirectory directory, TenantGroup group, Guid user, CancellationToken cancellationToken)
+    public static async Task<Option<TenantUser>> FindAsync(
+        ITenantUserDirectory directory,
+        TenantGroup group,
+        Guid user,
+        CancellationToken cancellationToken)
     {
         Ensure.That(directory).IsNotNull();
         Ensure.That(group).IsNotNull();
 
         var found = await directory.FindAsync(new TenantUserId(user), cancellationToken);
-        if (found.HasValue && found.Value.Groups is [var only] && only == group.Path && !found.Value.RealmRoles.Contains(CrossTenantRole.Name, StringComparer.Ordinal))
+        if (found.HasValue && found.Value.Groups is [var only] && only == group.Path && !found.Value.RealmRoles.Contains(
+            CrossTenantRole.Name,
+            StringComparer.Ordinal))
         {
             return found;
         }

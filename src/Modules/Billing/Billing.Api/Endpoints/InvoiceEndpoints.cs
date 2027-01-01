@@ -21,9 +21,11 @@ public sealed class InvoiceEndpoints : IEndpoint
         var invoices = endpoints.MapGroup("/invoices").WithTags("Billing");
         invoices.MapGet(string.Empty, ListAsync)
             .RequireAuthorization(BillingPolicyNames.ReadInvoices);
-        invoices.MapGet("/{invoiceId:guid}/pdf", async (Guid invoiceId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new DownloadInvoicePdf(invoiceId), cancellationToken))
-                .ToHttpAnswer(pdf => TypedResults.File(pdf.Content, "application/pdf", pdf.FileName)))
+        invoices.MapGet(
+            "/{invoiceId:guid}/pdf",
+            async (Guid invoiceId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(new DownloadInvoicePdf(invoiceId), cancellationToken))
+                    .ToHttpAnswer(pdf => TypedResults.File(pdf.Content, "application/pdf", pdf.FileName)))
             .Produces<Stream>(StatusCodes.Status200OK, "application/pdf")
             .RequireAuthorization(BillingPolicyNames.ReadInvoices);
     }

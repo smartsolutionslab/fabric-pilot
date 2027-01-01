@@ -13,7 +13,9 @@ namespace FabricPilot.BuildingBlocks.Email;
 /// </summary>
 public sealed class MailKitEmailSender(SmtpSettings settings) : IEmailSender
 {
-    public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    public async Task SendAsync(
+        EmailMessage message,
+        CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
 

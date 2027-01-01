@@ -25,19 +25,31 @@ public sealed class TenantAdminEndpoints : IEndpoint
             .WithTags("Identity")
             .RequireAuthorization(IdentityPolicyNames.ManageTenantAdmins);
 
-        admins.MapGet(string.Empty, async (string tenantId, Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new ListTenantAdmins(tenantId, page ?? Page.First, pageSize ?? PageSize.Default), cancellationToken)).ToHttpResult());
+        admins.MapGet(
+            string.Empty,
+            async (string tenantId, Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(
+                    new ListTenantAdmins(tenantId, page ?? Page.First, pageSize ?? PageSize.Default),
+                    cancellationToken)).ToHttpResult());
 
-        admins.MapPost(string.Empty, async (string tenantId, AdminInvitationRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-        {
-            var (email, firstName, lastName) = request;
-            var inviteTenantAdmin = new InviteTenantAdmin(tenantId, email, firstName, lastName, Caller.Of(user));
-            return (await dispatcher.SendAsync(inviteTenantAdmin, cancellationToken))
-                .ToHttpAnswer(id => TypedResults.Created($"/identity/tenants/{Uri.EscapeDataString(tenantId)}/admins/{id}", id));
-        });
+        admins.MapPost(
+            string.Empty,
+            async (string tenantId, AdminInvitationRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            {
+                var (email, firstName, lastName) = request;
+                var inviteTenantAdmin = new InviteTenantAdmin(tenantId, email, firstName, lastName, Caller.Of(user));
+                return (await dispatcher.SendAsync(inviteTenantAdmin, cancellationToken))
+                    .ToHttpAnswer(id => TypedResults.Created(
+                        $"/identity/tenants/{Uri.EscapeDataString(tenantId)}/admins/{id}",
+                        id));
+            });
 
-        admins.MapPut("/{userId:guid}/role", async (string tenantId, Guid userId, RoleRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.SendAsync(new ChangeTenantAdminRole(tenantId, userId, request.Role, Caller.Of(user)), cancellationToken))
-                .ToHttpAnswer(_ => TypedResults.NoContent()));
+        admins.MapPut(
+            "/{userId:guid}/role",
+            async (string tenantId, Guid userId, RoleRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.SendAsync(
+                    new ChangeTenantAdminRole(tenantId, userId, request.Role, Caller.Of(user)),
+                    cancellationToken))
+                    .ToHttpAnswer(_ => TypedResults.NoContent()));
     }
 }

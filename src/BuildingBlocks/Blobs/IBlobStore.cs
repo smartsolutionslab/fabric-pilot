@@ -8,8 +8,13 @@ namespace FabricPilot.BuildingBlocks.Blobs;
 public interface IBlobStore
 {
     /// <summary>Stores the content under the name, replacing what was stored there; fails without a tenant.</summary>
-    Task UploadAsync(string name, Stream content, CancellationToken cancellationToken);
+    Task UploadAsync(
+        string name,
+        Stream content,
+        CancellationToken cancellationToken);
 
     /// <summary>The content stored under the name, for the caller to read and dispose; none when nothing is.</summary>
-    Task<Option<Stream>> OpenReadAsync(string name, CancellationToken cancellationToken);
+    Task<Option<Stream>> OpenReadAsync(
+        string name,
+        CancellationToken cancellationToken);
 }

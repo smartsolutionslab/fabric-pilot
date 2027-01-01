@@ -10,7 +10,9 @@ public class ListTriageTicketsTests
 {
     private static readonly DateTimeOffset Monday = new(2026, 11, 9, 8, 0, 0, TimeSpan.Zero);
 
-    private static readonly Sorting<TicketSortField> OldestFirst = new(TicketSortField.RaisedAt, SortDirection.Ascending);
+    private static readonly Sorting<TicketSortField> OldestFirst = new(
+        TicketSortField.RaisedAt,
+        SortDirection.Ascending);
 
     private readonly InMemoryTicketStore store = new();
 
@@ -40,7 +42,9 @@ public class ListTriageTicketsTests
         Raised("Printer offline", TicketPriority.High, Monday, "tenant-a");
         var invoice = Raised("Wrong invoice", TicketPriority.Low, Monday, "tenant-b");
 
-        var result = await Handle(TicketQueueFilter.Everything with { Tenant = Option<string>.Some("tenant-b") }, OldestFirst);
+        var result = await Handle(
+            TicketQueueFilter.Everything with { Tenant = Option<string>.Some("tenant-b") },
+            OldestFirst);
 
         result.Value.Items.ShouldHaveSingleItem().Id.ShouldBe(invoice.Id.Value);
         result.Value.TotalCount.ShouldBe(1);
@@ -53,7 +57,9 @@ public class ListTriageTicketsTests
         var resolved = Raised("Wrong invoice", TicketPriority.Low, Monday, "tenant-b");
         resolved.ChangeStatus(TicketStatus.Resolved);
 
-        var result = await Handle(TicketQueueFilter.Everything with { Status = Option<TicketStatus>.Some(TicketStatus.Resolved) }, OldestFirst);
+        var result = await Handle(
+            TicketQueueFilter.Everything with { Status = Option<TicketStatus>.Some(TicketStatus.Resolved) },
+            OldestFirst);
 
         result.Value.Items.ShouldHaveSingleItem().Id.ShouldBe(resolved.Id.Value);
     }
@@ -64,7 +70,9 @@ public class ListTriageTicketsTests
         var urgent = Raised("Printer on fire", TicketPriority.Urgent, Monday, "tenant-a");
         Raised("Wrong invoice", TicketPriority.Low, Monday, "tenant-a");
 
-        var result = await Handle(TicketQueueFilter.Everything with { Priority = Option<TicketPriority>.Some(TicketPriority.Urgent) }, OldestFirst);
+        var result = await Handle(
+            TicketQueueFilter.Everything with { Priority = Option<TicketPriority>.Some(TicketPriority.Urgent) },
+            OldestFirst);
 
         result.Value.Items.ShouldHaveSingleItem().Id.ShouldBe(urgent.Id.Value);
     }
@@ -102,9 +110,14 @@ public class ListTriageTicketsTests
     [Theory]
     [InlineData(99, 0)]
     [InlineData(0, 99)]
-    public async Task A_status_or_priority_that_is_not_declared_is_refused(int status, int priority)
+    public async Task A_status_or_priority_that_is_not_declared_is_refused(
+        int status,
+        int priority)
     {
-        var filter = new TicketQueueFilter(Option<string>.None, Option<TicketStatus>.Some((TicketStatus)status), Option<TicketPriority>.Some((TicketPriority)priority));
+        var filter = new TicketQueueFilter(
+            Option<string>.None,
+            Option<TicketStatus>.Some((TicketStatus)status),
+            Option<TicketPriority>.Some((TicketPriority)priority));
 
         await Should.ThrowAsync<GuardException>(() => Handle(filter, OldestFirst));
     }
@@ -112,10 +125,16 @@ public class ListTriageTicketsTests
     [Fact]
     public async Task A_sort_field_the_query_does_not_declare_is_refused()
     {
-        await Should.ThrowAsync<GuardException>(() => Handle(TicketQueueFilter.Everything, new Sorting<TicketSortField>((TicketSortField)99, SortDirection.Ascending)));
+        await Should.ThrowAsync<GuardException>(() => Handle(
+            TicketQueueFilter.Everything,
+            new Sorting<TicketSortField>((TicketSortField)99, SortDirection.Ascending)));
     }
 
-    private Ticket Raised(string subject, TicketPriority priority, DateTimeOffset at, string tenant)
+    private Ticket Raised(
+        string subject,
+        TicketPriority priority,
+        DateTimeOffset at,
+        string tenant)
     {
         var ticket = Ticket.Raise(TicketId.New(), subject, "Description", priority, Customers.Developer, [], at).Value;
         store.Saved.Add(ticket);
@@ -123,6 +142,10 @@ public class ListTriageTicketsTests
         return ticket;
     }
 
-    private Task<Result<PagedResult<QueuedTicketDto>, ApiError>> Handle(TicketQueueFilter filter, Sorting<TicketSortField> sorting) =>
-        new ListTriageTicketsHandler(store).HandleAsync(new ListTriageTickets(Page.First, PageSize.Default, sorting, filter), TestContext.Current.CancellationToken);
+    private Task<Result<PagedResult<QueuedTicketDto>, ApiError>> Handle(
+        TicketQueueFilter filter,
+        Sorting<TicketSortField> sorting) =>
+        new ListTriageTicketsHandler(store).HandleAsync(
+            new ListTriageTickets(Page.First, PageSize.Default, sorting, filter),
+            TestContext.Current.CancellationToken);
 }

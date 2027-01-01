@@ -7,7 +7,11 @@ namespace FabricPilot.Modules.Identity.Infrastructure.Keycloak;
 /// A client's service-account access token (client credentials), minted on first use and kept until shortly before it
 /// expires, for every admin API call the host makes as that client. One per client.
 /// </summary>
-public sealed class KeycloakAdminToken(IHttpClientFactory clients, KeycloakAdminSettings settings, KeycloakClientCredentials credentials, TimeProvider time) : IDisposable
+public sealed class KeycloakAdminToken(
+    IHttpClientFactory clients,
+    KeycloakAdminSettings settings,
+    KeycloakClientCredentials credentials,
+    TimeProvider time) : IDisposable
 {
     /// <summary>The named HttpClient that mints the token.</summary>
     public const string ClientName = "keycloak-admin-token";
@@ -23,18 +27,12 @@ public sealed class KeycloakAdminToken(IHttpClientFactory clients, KeycloakAdmin
 
     public async Task<string> GetAsync(CancellationToken cancellationToken)
     {
-        if (Current() is { } current)
-        {
-            return current;
-        }
+        if (Current() is { } current) return current;
 
         await gate.WaitAsync(cancellationToken);
         try
         {
-            if (Current() is { } minted)
-            {
-                return minted;
-            }
+            if (Current() is { } minted) return minted;
 
             using var client = clients.CreateClient(ClientName);
             Dictionary<string, string> grant = new()

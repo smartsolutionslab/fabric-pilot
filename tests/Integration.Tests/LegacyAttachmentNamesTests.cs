@@ -40,7 +40,9 @@ public class LegacyAttachmentNamesTests(AspireFixture aspire)
 
         (await legacy.ExistsAsync(TestContext.Current.CancellationToken)).Value.ShouldBeFalse();
         (await current.ExistsAsync(TestContext.Current.CancellationToken)).Value.ShouldBeTrue();
-        using var download = await client.GetAsync(new Uri($"/tickets/tickets/{ticket}/attachments/{attachment}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var download = await client.GetAsync(
+            new Uri($"/tickets/tickets/{ticket}/attachments/{attachment}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
         download.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await download.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).ShouldBe(content);
     }
@@ -74,7 +76,9 @@ public class LegacyAttachmentNamesTests(AspireFixture aspire)
             ?? throw new InvalidOperationException("The AppHost's blob storage has no connection string.");
 
     /// <summary>Raises a ticket with one attachment through the host; its id and the attachment's.</summary>
-    private static async Task<(Guid Ticket, Guid Attachment)> RaiseAsync(HttpClient client, byte[] content)
+    private static async Task<(Guid Ticket, Guid Attachment)> RaiseAsync(
+        HttpClient client,
+        byte[] content)
     {
         using var file = new ByteArrayContent(content);
         file.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
@@ -86,10 +90,14 @@ public class LegacyAttachmentNamesTests(AspireFixture aspire)
             { file, "attachments", "old.txt" },
         };
         using var raised = await client.PostAsync(Tickets, form, TestContext.Current.CancellationToken);
-        raised.StatusCode.ShouldBe(HttpStatusCode.Created, await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        raised.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var ticket = await raised.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 
-        var read = await client.GetFromJsonAsync<JsonObject>(new Uri($"/tickets/tickets/{ticket}", UriKind.Relative), TestContext.Current.CancellationToken);
+        var read = await client.GetFromJsonAsync<JsonObject>(
+            new Uri($"/tickets/tickets/{ticket}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
         return (ticket, read!["attachments"]![0]!["id"]!.GetValue<Guid>());
     }
 }

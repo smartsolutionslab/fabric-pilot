@@ -5,7 +5,9 @@ namespace FabricPilot.Modules.Knowledge.Application.Queries.ListArticles;
 
 public sealed class ListArticlesHandler(IArticleStore articles) : IQueryHandler<ListArticles, Result<PagedResult<ArticleSummaryDto>, ApiError>>
 {
-    public async Task<Result<PagedResult<ArticleSummaryDto>, ApiError>> HandleAsync(ListArticles query, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<ArticleSummaryDto>, ApiError>> HandleAsync(
+        ListArticles query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 

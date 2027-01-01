@@ -64,7 +64,9 @@ public class ArticleCommandsTests
         article.PublishedAt.ShouldBe(Now.AddHours(1));
         Dictionary<string, string> chunks = new()
         {
-            [ArticleChunks.Key(article.Id, 0)] = "Resetting a password\n\nOpen the sign-in page.\n\nChoose Forgot password.",
+            [ArticleChunks.Key(
+                article.Id,
+                0)] = "Resetting a password\n\nOpen the sign-in page.\n\nChoose Forgot password.",
         };
         index.Chunks.ShouldBe(chunks);
         unitOfWork.Published.ShouldHaveSingleItem().ShouldBe(new ArticlePublishedV1(id, "Resetting a password"));
@@ -291,12 +293,23 @@ public class ArticleCommandsTests
         unitOfWork.Commits.ShouldBe(1);
     }
 
-    private Task<Result<Guid, ApiError>> Write(string title, string body) =>
-        new WriteArticleHandler(articles, unitOfWork, time).HandleAsync(new WriteArticle(title, body), TestContext.Current.CancellationToken);
+    private Task<Result<Guid, ApiError>> Write(
+        string title,
+        string body) =>
+        new WriteArticleHandler(articles, unitOfWork, time).HandleAsync(
+            new WriteArticle(title, body),
+            TestContext.Current.CancellationToken);
 
     private Task<Result<Unit, ApiError>> Publish(Guid id) =>
-        new PublishArticleHandler(articles, index, locks, unitOfWork, time).HandleAsync(new PublishArticle(id), TestContext.Current.CancellationToken);
+        new PublishArticleHandler(articles, index, locks, unitOfWork, time).HandleAsync(
+            new PublishArticle(id),
+            TestContext.Current.CancellationToken);
 
-    private Task<Result<Unit, ApiError>> Edit(Guid id, string title, string body) =>
-        new EditArticleHandler(articles, index, locks, unitOfWork, time).HandleAsync(new EditArticle(id, title, body), TestContext.Current.CancellationToken);
+    private Task<Result<Unit, ApiError>> Edit(
+        Guid id,
+        string title,
+        string body) =>
+        new EditArticleHandler(articles, index, locks, unitOfWork, time).HandleAsync(
+            new EditArticle(id, title, body),
+            TestContext.Current.CancellationToken);
 }

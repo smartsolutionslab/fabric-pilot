@@ -18,7 +18,11 @@ public class RecordContractTests
     [Fact]
     public async Task A_renewing_contract_is_saved_with_the_day_after_its_last_day_as_its_renewal_date()
     {
-        var command = new RecordContract("Managed printing", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), Renews: true);
+        var command = new RecordContract(
+            "Managed printing",
+            new DateOnly(2026, 1, 1),
+            new DateOnly(2026, 12, 31),
+            Renews: true);
 
         var result = await Record(command);
 
@@ -35,7 +39,11 @@ public class RecordContractTests
     [Fact]
     public async Task A_contract_that_ends_without_renewing_is_saved_without_a_renewal_date()
     {
-        var command = new RecordContract("Migration project", new DateOnly(2026, 3, 1), new DateOnly(2026, 8, 31), Renews: false);
+        var command = new RecordContract(
+            "Migration project",
+            new DateOnly(2026, 3, 1),
+            new DateOnly(2026, 8, 31),
+            Renews: false);
 
         var result = await Record(command);
 
@@ -48,9 +56,19 @@ public class RecordContractTests
     [Theory]
     [InlineData(" ", "2026-01-01", "2026-12-31", "contracts.invalid-product")]
     [InlineData("Hosting", "2026-12-31", "2026-01-01", "contracts.ends-before-it-starts")]
-    public async Task A_contract_that_breaks_a_rule_is_refused_with_the_domains_code_as_422_and_nothing_is_saved(string product, string startsOn, string endsOn, string code)
+    public async Task A_contract_that_breaks_a_rule_is_refused_with_the_domains_code_as_422_and_nothing_is_saved(
+        string product,
+        string startsOn,
+        string endsOn,
+        string code)
     {
-        var result = await Record(new RecordContract(product, DateOnly.Parse(startsOn, CultureInfo.InvariantCulture), DateOnly.Parse(endsOn, CultureInfo.InvariantCulture), Renews: true));
+        var command = new RecordContract(
+            product,
+            DateOnly.Parse(startsOn, CultureInfo.InvariantCulture),
+            DateOnly.Parse(endsOn, CultureInfo.InvariantCulture),
+            Renews: true);
+
+        var result = await Record(command);
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(code);

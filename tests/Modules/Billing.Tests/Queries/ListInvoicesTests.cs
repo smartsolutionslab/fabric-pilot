@@ -10,11 +10,17 @@ public class ListInvoicesTests
     {
         var store = new InMemoryInvoiceStore();
         var older = IssuedInvoices.Issued("2026-0041", new DateOnly(2026, 10, 1), ("Toner", 2, 12.50m));
-        var newer = IssuedInvoices.Issued("2026-0042", new DateOnly(2026, 11, 1), ("Managed printing", 3, 49.90m), ("Toner", 2, 12.50m));
+        var newer = IssuedInvoices.Issued(
+            "2026-0042",
+            new DateOnly(2026, 11, 1),
+            ("Managed printing", 3, 49.90m),
+            ("Toner", 2, 12.50m));
         store.Saved.AddRange([older, newer]);
         PageSize.TryFrom(1, out var one).ShouldBeTrue();
 
-        var result = await new ListInvoicesHandler(store).HandleAsync(new ListInvoices(Page.First, one, ListInvoices.NewestFirst), TestContext.Current.CancellationToken);
+        var result = await new ListInvoicesHandler(store).HandleAsync(
+            new ListInvoices(Page.First, one, ListInvoices.NewestFirst),
+            TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.TotalCount.ShouldBe(2);
@@ -32,7 +38,9 @@ public class ListInvoicesTests
     [Fact]
     public void The_newest_invoice_comes_first_by_default()
     {
-        ListInvoices.NewestFirst.ShouldBe(new Sorting<InvoiceSortField>(InvoiceSortField.IssuedOn, SortDirection.Descending));
+        ListInvoices.NewestFirst.ShouldBe(new Sorting<InvoiceSortField>(
+            InvoiceSortField.IssuedOn,
+            SortDirection.Descending));
     }
 
     [Theory]
@@ -41,7 +49,10 @@ public class ListInvoicesTests
     [InlineData(InvoiceSortField.Total, SortDirection.Ascending, new[] { "B-2", "C-3", "A-1" })]
     [InlineData(InvoiceSortField.DueOn, SortDirection.Ascending, new[] { "C-3", "A-1", "B-2" })]
     [InlineData(InvoiceSortField.IssuedOn, SortDirection.Ascending, new[] { "C-3", "A-1", "B-2" })]
-    public async Task The_list_is_sorted_by_the_field_and_direction_asked_for(InvoiceSortField field, SortDirection direction, string[] expected)
+    public async Task The_list_is_sorted_by_the_field_and_direction_asked_for(
+        InvoiceSortField field,
+        SortDirection direction,
+        string[] expected)
     {
         var store = new InMemoryInvoiceStore();
         store.Saved.Add(IssuedInvoices.Issued("A-1", new DateOnly(2026, 2, 1), ("Hosting", 1, 300m)));
@@ -57,11 +68,15 @@ public class ListInvoicesTests
     [Theory]
     [InlineData(99, SortDirection.Ascending)]
     [InlineData((int)InvoiceSortField.Number, (SortDirection)7)]
-    public async Task A_sort_field_or_direction_the_query_does_not_declare_is_refused(int field, SortDirection direction)
+    public async Task A_sort_field_or_direction_the_query_does_not_declare_is_refused(
+        int field,
+        SortDirection direction)
     {
         var sorting = new Sorting<InvoiceSortField>((InvoiceSortField)field, direction);
 
         await Should.ThrowAsync<GuardException>(() =>
-            new ListInvoicesHandler(new InMemoryInvoiceStore()).HandleAsync(new ListInvoices(Page.First, PageSize.Default, sorting), TestContext.Current.CancellationToken));
+            new ListInvoicesHandler(new InMemoryInvoiceStore()).HandleAsync(
+                new ListInvoices(Page.First, PageSize.Default, sorting),
+                TestContext.Current.CancellationToken));
     }
 }

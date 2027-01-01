@@ -19,13 +19,27 @@ public class ContractsRenewalListTests(AspireFixture aspire)
         var today = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
         var tenantA = await RenewingAsync("tenant-a", $"Managed printing {Guid.CreateVersion7()}", today.AddDays(30));
         var tenantB = await RenewingAsync("tenant-b", $"Hosting {Guid.CreateVersion7()}", today.AddDays(60));
-        var tooLate = await RenewingAsync("tenant-a", $"Backup {Guid.CreateVersion7()}", today.AddDays(Contract.RenewalWindowDays + 30));
-        var ending = await StaffRecordedContracts.RecordAsync(aspire, "tenant-a", $"Migration project {Guid.CreateVersion7()}", today.AddDays(-100), today.AddDays(10), renews: false, TestContext.Current.CancellationToken);
+        var tooLate = await RenewingAsync(
+            "tenant-a",
+            $"Backup {Guid.CreateVersion7()}",
+            today.AddDays(Contract.RenewalWindowDays + 30));
+        var ending = await StaffRecordedContracts.RecordAsync(
+            aspire,
+            "tenant-a",
+            $"Migration project {Guid.CreateVersion7()}",
+            today.AddDays(-100),
+            today.AddDays(10),
+            renews: false,
+            TestContext.Current.CancellationToken);
 
         using var client = await aspire.CreateHostClientAsync("staff");
-        using var response = await client.GetAsync(new Uri(UpForRenewal, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(UpForRenewal, UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var ids = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!["items"]!.AsArray()
             .Select(item => item!["id"]!.GetValue<Guid>())
             .ToList();
@@ -44,7 +58,9 @@ public class ContractsRenewalListTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync(user);
 
-        using var response = await client.GetAsync(new Uri(UpForRenewal, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(UpForRenewal, UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -54,12 +70,24 @@ public class ContractsRenewalListTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.GetAsync(new Uri(UpForRenewal, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(UpForRenewal, UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     /// <summary>A contract whose last day is the day before <paramref name="renewsOn"/>, renewing then.</summary>
-    private Task<Guid> RenewingAsync(string tenant, string product, DateOnly renewsOn) =>
-        StaffRecordedContracts.RecordAsync(aspire, tenant, product, renewsOn.AddYears(-1), renewsOn.AddDays(-1), renews: true, TestContext.Current.CancellationToken);
+    private Task<Guid> RenewingAsync(
+        string tenant,
+        string product,
+        DateOnly renewsOn) =>
+        StaffRecordedContracts.RecordAsync(
+            aspire,
+            tenant,
+            product,
+            renewsOn.AddYears(-1),
+            renewsOn.AddDays(-1),
+            renews: true,
+            TestContext.Current.CancellationToken);
 }

@@ -10,5 +10,7 @@ namespace FabricPilot.Modules.Knowledge.Application;
 public interface IArticleLocks
 {
     /// <summary>The article's lock, held until disposed; None at once if another change holds it.</summary>
-    Task<Option<IAsyncDisposable>> TryAcquireAsync(ArticleId article, CancellationToken cancellationToken);
+    Task<Option<IAsyncDisposable>> TryAcquireAsync(
+        ArticleId article,
+        CancellationToken cancellationToken);
 }

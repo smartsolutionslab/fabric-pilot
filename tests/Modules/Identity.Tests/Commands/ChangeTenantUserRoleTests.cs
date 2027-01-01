@@ -18,7 +18,10 @@ public class ChangeTenantUserRoleTests
         var user = DirectoryUsers.User(DirectoryUsers.NewId(), TenantA, "customer-user");
         var directory = DirectoryUsers.Knowing(user);
 
-        var result = await Handle(directory, "tenant-a", new ChangeTenantUserRole(user.Id.Value, "customer-admin", caller));
+        var result = await Handle(
+            directory,
+            "tenant-a",
+            new ChangeTenantUserRole(user.Id.Value, "customer-admin", caller));
 
         result.IsSuccess.ShouldBeTrue();
         await directory.Received(1).SetRoleAsync(user.Id, TenantRole.CustomerAdmin, Arg.Any<CancellationToken>());
@@ -35,12 +38,18 @@ public class ChangeTenantUserRoleTests
         var user = DirectoryUsers.User(DirectoryUsers.NewId(), groups, "customer-user");
         var directory = DirectoryUsers.Knowing(user);
 
-        var result = await Handle(directory, "tenant-a", new ChangeTenantUserRole(user.Id.Value, "customer-admin", caller));
+        var result = await Handle(
+            directory,
+            "tenant-a",
+            new ChangeTenantUserRole(user.Id.Value, "customer-admin", caller));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("identity.user-not-found");
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        await directory.DidNotReceiveWithAnyArgs().SetRoleAsync(default!, default!, TestContext.Current.CancellationToken);
+        await directory.DidNotReceiveWithAnyArgs().SetRoleAsync(
+            default!,
+            default!,
+            TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -49,11 +58,17 @@ public class ChangeTenantUserRoleTests
         var user = DirectoryUsers.User(DirectoryUsers.NewId(), TenantA, "staff");
         var directory = DirectoryUsers.Knowing(user);
 
-        var result = await Handle(directory, "tenant-a", new ChangeTenantUserRole(user.Id.Value, "customer-user", caller));
+        var result = await Handle(
+            directory,
+            "tenant-a",
+            new ChangeTenantUserRole(user.Id.Value, "customer-user", caller));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("identity.user-not-found");
-        await directory.DidNotReceiveWithAnyArgs().SetRoleAsync(default!, default!, TestContext.Current.CancellationToken);
+        await directory.DidNotReceiveWithAnyArgs().SetRoleAsync(
+            default!,
+            default!,
+            TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -61,7 +76,10 @@ public class ChangeTenantUserRoleTests
     {
         var directory = DirectoryUsers.Knowing();
 
-        var result = await Handle(directory, "tenant-a", new ChangeTenantUserRole(Guid.CreateVersion7(), "customer-user", caller));
+        var result = await Handle(
+            directory,
+            "tenant-a",
+            new ChangeTenantUserRole(Guid.CreateVersion7(), "customer-user", caller));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("identity.user-not-found");
@@ -103,7 +121,10 @@ public class ChangeTenantUserRoleTests
     {
         var directory = DirectoryUsers.Knowing();
 
-        var result = await Handle(directory, null, new ChangeTenantUserRole(Guid.CreateVersion7(), "customer-user", caller));
+        var result = await Handle(
+            directory,
+            null,
+            new ChangeTenantUserRole(Guid.CreateVersion7(), "customer-user", caller));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("identity.no-tenant");
@@ -111,7 +132,13 @@ public class ChangeTenantUserRoleTests
         directory.ReceivedCalls().ShouldBeEmpty();
     }
 
-    private static Task<Result<Unit, ApiError>> Handle(ITenantUserDirectory directory, string? tenantId, ChangeTenantUserRole command) =>
-        new ChangeTenantUserRoleHandler(DirectoryUsers.Tenant(tenantId), directory, NullLogger<ChangeTenantUserRoleHandler>.Instance)
+    private static Task<Result<Unit, ApiError>> Handle(
+        ITenantUserDirectory directory,
+        string? tenantId,
+        ChangeTenantUserRole command) =>
+        new ChangeTenantUserRoleHandler(
+            DirectoryUsers.Tenant(tenantId),
+            directory,
+            NullLogger<ChangeTenantUserRoleHandler>.Instance)
             .HandleAsync(command, TestContext.Current.CancellationToken);
 }

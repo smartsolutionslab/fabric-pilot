@@ -14,7 +14,12 @@ public sealed class Attachment : Entity<AttachmentId>
 
     private const string UnknownContentType = "application/octet-stream";
 
-    private Attachment(AttachmentId id, int position, string fileName, string contentType, long size)
+    private Attachment(
+        AttachmentId id,
+        int position,
+        string fileName,
+        string contentType,
+        long size)
         : base(id)
     {
         Position = position;
@@ -32,7 +37,9 @@ public sealed class Attachment : Entity<AttachmentId>
 
     public long Size { get; private set; }
 
-    internal static Result<Attachment, TicketError> From(AttachmentFile file, int position)
+    internal static Result<Attachment, TicketError> From(
+        AttachmentFile file,
+        int position)
     {
         // A browser may send the path the file came from (C:\fakepath\report.pdf); only its name is kept.
         var fileName = file.FileName[(file.FileName.LastIndexOfAny(['/', '\\']) + 1)..].Trim();
@@ -41,10 +48,7 @@ public sealed class Attachment : Entity<AttachmentId>
             return Failure(TicketErrors.InvalidAttachmentName(MaximumFileNameLength));
         }
 
-        if (file.Size > MaximumSize)
-        {
-            return Failure(TicketErrors.AttachmentTooLarge(fileName, MaximumSize));
-        }
+        if (file.Size > MaximumSize) return Failure(TicketErrors.AttachmentTooLarge(fileName, MaximumSize));
 
         var contentType = string.IsNullOrWhiteSpace(file.ContentType) || file.ContentType.Length > MaximumContentTypeLength
             ? UnknownContentType

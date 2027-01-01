@@ -7,4 +7,7 @@ namespace FabricPilot.Contracts.Tickets;
 /// <param name="TicketId">The ticket assigned.</param>
 /// <param name="Subject">The ticket's subject, as its customer wrote it.</param>
 /// <param name="Assignee">The user name of the staff member it is assigned to now.</param>
-public sealed record TicketAssignedV1(Guid TicketId, string Subject, string Assignee) : IntegrationEvent;
+public sealed record TicketAssignedV1(
+    Guid TicketId,
+    string Subject,
+    string Assignee) : IntegrationEvent;

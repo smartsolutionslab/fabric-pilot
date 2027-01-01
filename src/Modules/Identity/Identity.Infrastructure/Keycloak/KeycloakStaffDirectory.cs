@@ -10,7 +10,9 @@ namespace FabricPilot.Modules.Identity.Infrastructure.Keycloak;
 /// realm-management's query-users and view-realm and nothing else: listing a realm role's members needs both
 /// (docs/adr/0053). It reads; it never writes.
 /// </summary>
-public sealed partial class KeycloakStaffDirectory(HttpClient http, ILogger<KeycloakStaffDirectory> logger) : IStaffDirectory
+public sealed partial class KeycloakStaffDirectory(
+    HttpClient http,
+    ILogger<KeycloakStaffDirectory> logger) : IStaffDirectory
 {
     /// <summary>The most members the list reads; Keycloak pages a role's members but does not count them.</summary>
     private const int MostMembers = 1000;
@@ -18,7 +20,9 @@ public sealed partial class KeycloakStaffDirectory(HttpClient http, ILogger<Keyc
     public async Task<IReadOnlyList<StaffMember>> ListAsync(CancellationToken cancellationToken)
     {
         var members = await http.GetFromJsonAsync<UserRepresentation[]>(
-            new Uri($"roles/{Uri.EscapeDataString(CrossTenantRole.Name)}/users?first=0&max={MostMembers}&briefRepresentation=true", UriKind.Relative),
+            new Uri(
+                $"roles/{Uri.EscapeDataString(CrossTenantRole.Name)}/users?first=0&max={MostMembers}&briefRepresentation=true",
+                UriKind.Relative),
             cancellationToken) ?? [];
         if (members.Length >= MostMembers)
         {
@@ -27,10 +31,15 @@ public sealed partial class KeycloakStaffDirectory(HttpClient http, ILogger<Keyc
 
         return [.. members
             .OrderBy(member => member.Username, StringComparer.Ordinal)
-            .Select(member => new StaffMember(member.Username, member.FirstName ?? string.Empty, member.LastName ?? string.Empty))];
+            .Select(member => new StaffMember(
+                member.Username,
+                member.FirstName ?? string.Empty,
+                member.LastName ?? string.Empty))];
     }
 
-    public async Task<bool> IsStaffAsync(string userName, CancellationToken cancellationToken)
+    public async Task<bool> IsStaffAsync(
+        string userName,
+        CancellationToken cancellationToken)
     {
         Ensure.That(userName).IsNotNull();
 
@@ -38,7 +47,12 @@ public sealed partial class KeycloakStaffDirectory(HttpClient http, ILogger<Keyc
     }
 
     [LoggerMessage(EventId = 20, Level = LogLevel.Warning, Message = "The staff role has at least {Most} members; only the first {Most} are listed")]
-    private static partial void LogMembersCut(ILogger logger, int most);
+    private static partial void LogMembersCut(
+        ILogger logger,
+        int most);
 
-    private sealed record UserRepresentation(string Username, string? FirstName, string? LastName);
+    private sealed record UserRepresentation(
+        string Username,
+        string? FirstName,
+        string? LastName);
 }

@@ -17,7 +17,14 @@ public class AssignTicketTests
     public AssignTicketTests()
     {
         unitOfWork = new RecordingUnitOfWork(tickets);
-        ticket = Ticket.Raise(TicketId.New(), "Printer offline", "Error 42.", TicketPriority.High, Customers.Developer, [], DateTimeOffset.UnixEpoch).Value;
+        ticket = Ticket.Raise(
+            TicketId.New(),
+            "Printer offline",
+            "Error 42.",
+            TicketPriority.High,
+            Customers.Developer,
+            [],
+            DateTimeOffset.UnixEpoch).Value;
         tickets.Saved.Add(ticket);
         staff.IsStaffAsync("staff", Arg.Any<CancellationToken>()).Returns(true);
     }
@@ -30,7 +37,11 @@ public class AssignTicketTests
         result.IsSuccess.ShouldBeTrue();
         ticket.Assignee.ShouldBe("staff");
         unitOfWork.Commits.ShouldBe(1);
-        unitOfWork.Sent.ShouldHaveSingleItem().ShouldBe(new TicketAssignedV1(ticket.Id.Value, "Printer offline", "staff"));
+        var announced = new TicketAssignedV1(
+            ticket.Id.Value,
+            "Printer offline",
+            "staff");
+        unitOfWork.Sent.ShouldHaveSingleItem().ShouldBe(announced);
     }
 
     [Fact]

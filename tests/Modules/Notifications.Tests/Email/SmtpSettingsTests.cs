@@ -9,7 +9,11 @@ public class SmtpSettingsTests
     [Theory]
     [InlineData("smtp://relay.example.com:587", "relay.example.com", 587, SecureSocketOptions.StartTls)]
     [InlineData("smtps://relay.example.com:465", "relay.example.com", 465, SecureSocketOptions.SslOnConnect)]
-    public void A_mail_server_is_reached_over_tls_whatever_it_advertises(string connection, string host, int port, SecureSocketOptions security)
+    public void A_mail_server_is_reached_over_tls_whatever_it_advertises(
+        string connection,
+        string host,
+        int port,
+        SecureSocketOptions security)
     {
         var settings = SmtpSettings.From(Configuration(connection));
 
@@ -19,7 +23,9 @@ public class SmtpSettingsTests
     [Fact]
     public void Only_a_configuration_that_says_so_sends_unencrypted()
     {
-        var settings = SmtpSettings.From(Configuration("smtp://localhost:1025", ("Notifications:AllowUnencryptedSmtp", "true")));
+        var settings = SmtpSettings.From(Configuration(
+            "smtp://localhost:1025",
+            ("Notifications:AllowUnencryptedSmtp", "true")));
 
         settings.Security.ShouldBe(SecureSocketOptions.None);
     }
@@ -60,9 +66,13 @@ public class SmtpSettingsTests
     [Theory]
     [InlineData("Notifications:SmtpUserName", "portal")]
     [InlineData("Notifications:SmtpPassword", "correct-horse")]
-    public void A_user_name_without_a_password_or_a_password_without_a_user_name_is_refused(string key, string value)
+    public void A_user_name_without_a_password_or_a_password_without_a_user_name_is_refused(
+        string key,
+        string value)
     {
-        Should.Throw<InvalidOperationException>(() => SmtpSettings.From(Configuration("smtps://relay.example.com:465", (key, value))));
+        Should.Throw<InvalidOperationException>(() => SmtpSettings.From(Configuration(
+            "smtps://relay.example.com:465",
+            (key, value))));
     }
 
     [Fact]
@@ -91,7 +101,9 @@ public class SmtpSettingsTests
             Security = security,
         };
 
-    private static IConfiguration Configuration(string connection, params (string Key, string Value)[] more)
+    private static IConfiguration Configuration(
+        string connection,
+        params (string Key, string Value)[] more)
     {
         Dictionary<string, string?> values = new()
         {

@@ -11,7 +11,9 @@ namespace FabricPilot.Modules.Identity.Application.Queries.ListTenantAdmins;
 public sealed class ListTenantAdminsHandler(ITenantUserDirectory directory)
     : IQueryHandler<ListTenantAdmins, Result<PagedResult<TenantUserDto>, ApiError>>
 {
-    public async Task<Result<PagedResult<TenantUserDto>, ApiError>> HandleAsync(ListTenantAdmins query, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<TenantUserDto>, ApiError>> HandleAsync(
+        ListTenantAdmins query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 

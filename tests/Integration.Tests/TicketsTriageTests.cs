@@ -70,7 +70,9 @@ public class TicketsTriageTests(AspireFixture aspire)
     {
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.GetAsync(new Uri($"{Queue}&{filter}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await staff.GetAsync(
+            new Uri($"{Queue}&{filter}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -86,13 +88,21 @@ public class TicketsTriageTests(AspireFixture aspire)
 
         using var response = await ChangeStatusAsync(staff, "tenant-a", ticket, "InProgress");
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(cancellationToken));
-        (await Json(staff, $"/tickets/tickets/all-tenants/{ticket}"))["status"]!.GetValue<string>().ShouldBe("InProgress");
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.NoContent,
+            await response.Content.ReadAsStringAsync(cancellationToken));
+        (await Json(
+            staff,
+            $"/tickets/tickets/all-tenants/{ticket}"))["status"]!.GetValue<string>().ShouldBe("InProgress");
         var notice = await Eventually(
-            async () => (await Json(customer, Notices))["items"]!.AsArray().Select(item => item!.AsObject()).SingleOrDefault(item => item["ticketId"]!.GetValue<Guid>() == ticket),
+            async () => (await Json(
+                customer,
+                Notices))["items"]!.AsArray().Select(item => item!.AsObject()).SingleOrDefault(item => item["ticketId"]!.GetValue<Guid>() == ticket),
             cancellationToken);
         notice["text"]!.GetValue<string>().ShouldBe($"Your ticket \"{subject}\" is now in progress.");
-        var email = await Eventually(async () => (await EmailsAbout(subject, cancellationToken)).SingleOrDefault(), cancellationToken);
+        var email = await Eventually(
+            async () => (await EmailsAbout(subject, cancellationToken)).SingleOrDefault(),
+            cancellationToken);
         email["To"]!.AsArray().Select(address => address!["Address"]!.GetValue<string>()).ShouldBe(["developer@example.com"]);
         email["Subject"]!.GetValue<string>().ShouldBe($"Your ticket \"{subject}\" is now in progress");
     }
@@ -108,11 +118,16 @@ public class TicketsTriageTests(AspireFixture aspire)
         var afterFirst = await Json(staff, $"/tickets/tickets/all-tenants/{ticket}");
         using var toColleague = await AssignAsync(staff, "tenant-b", ticket, "staff-b");
 
-        toThemselves.StatusCode.ShouldBe(HttpStatusCode.NoContent, await toThemselves.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        toThemselves.StatusCode.ShouldBe(
+            HttpStatusCode.NoContent,
+            await toThemselves.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         afterFirst["assignee"]!.GetValue<string>().ShouldBe("staff");
         afterFirst["tenant"]!.GetValue<string>().ShouldBe("tenant-b");
-        toColleague.StatusCode.ShouldBe(HttpStatusCode.NoContent, await toColleague.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        Items(await Json(staff, $"{Queue}&tenant=tenant-b")).Single(item => Id(item) == ticket)["assignee"]!.GetValue<string>().ShouldBe("staff-b");
+        toColleague.StatusCode.ShouldBe(
+            HttpStatusCode.NoContent,
+            await toColleague.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var queue = Items(await Json(staff, $"{Queue}&tenant=tenant-b"));
+        queue.Single(item => Id(item) == ticket)["assignee"]!.GetValue<string>().ShouldBe("staff-b");
     }
 
     /// <summary>developer is a realm user without the staff role; nobody-at-all is no user.</summary>
@@ -191,7 +206,9 @@ public class TicketsTriageTests(AspireFixture aspire)
 
         using var status = await ChangeStatusAsync(client, tenant, ticket, "Closed");
         using var assignee = await AssignAsync(client, tenant, ticket, user);
-        using var queue = await client.GetAsync(new Uri(Queue, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var queue = await client.GetAsync(
+            new Uri(Queue, UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         status.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         assignee.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -210,13 +227,30 @@ public class TicketsTriageTests(AspireFixture aspire)
         assignee.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    private static Task<HttpResponseMessage> ChangeStatusAsync(HttpClient client, string tenant, Guid ticket, string status) =>
-        client.PutAsJsonAsync(new Uri($"/tickets/tickets/{tenant}/{ticket}/status", UriKind.Relative), new { status }, TestContext.Current.CancellationToken);
+    private static Task<HttpResponseMessage> ChangeStatusAsync(
+        HttpClient client,
+        string tenant,
+        Guid ticket,
+        string status) =>
+        client.PutAsJsonAsync(
+            new Uri($"/tickets/tickets/{tenant}/{ticket}/status", UriKind.Relative),
+            new { status },
+            TestContext.Current.CancellationToken);
 
-    private static Task<HttpResponseMessage> AssignAsync(HttpClient client, string tenant, Guid ticket, string assignee) =>
-        client.PutAsJsonAsync(new Uri($"/tickets/tickets/{tenant}/{ticket}/assignee", UriKind.Relative), new { assignee }, TestContext.Current.CancellationToken);
+    private static Task<HttpResponseMessage> AssignAsync(
+        HttpClient client,
+        string tenant,
+        Guid ticket,
+        string assignee) =>
+        client.PutAsJsonAsync(
+            new Uri($"/tickets/tickets/{tenant}/{ticket}/assignee", UriKind.Relative),
+            new { assignee },
+            TestContext.Current.CancellationToken);
 
-    private static async Task<Guid> RaiseAsync(HttpClient client, string subject, string priority)
+    private static async Task<Guid> RaiseAsync(
+        HttpClient client,
+        string subject,
+        string priority)
     {
         using var form = new MultipartFormDataContent
         {
@@ -224,19 +258,30 @@ public class TicketsTriageTests(AspireFixture aspire)
             { new StringContent("Triaged by staff."), "description" },
             { new StringContent(priority), "priority" },
         };
-        using var raised = await client.PostAsync(new Uri("/tickets/tickets", UriKind.Relative), form, TestContext.Current.CancellationToken);
-        raised.StatusCode.ShouldBe(HttpStatusCode.Created, await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var raised = await client.PostAsync(
+            new Uri("/tickets/tickets", UriKind.Relative),
+            form,
+            TestContext.Current.CancellationToken);
+        raised.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return await raised.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
     }
 
-    private static async Task<JsonObject> Json(HttpClient client, string path)
+    private static async Task<JsonObject> Json(
+        HttpClient client,
+        string path)
     {
-        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(path, UriKind.Relative),
+            TestContext.Current.CancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, $"GET {path}");
         return (await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!;
     }
 
-    private static Task<JsonObject> Json(HttpClient client, Uri path) => Json(client, path.OriginalString);
+    private static Task<JsonObject> Json(
+        HttpClient client,
+        Uri path) => Json(client, path.OriginalString);
 
     private static List<JsonObject> Items(JsonObject page) => [.. page["items"]!.AsArray().Select(item => item!.AsObject())];
 
@@ -245,28 +290,31 @@ public class TicketsTriageTests(AspireFixture aspire)
     private static async Task<string?> ProblemCodeAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))?["code"]?.GetValue<string>();
 
-    private static async Task<T> Eventually<T>(Func<Task<T?>> attempt, CancellationToken cancellationToken)
+    private static async Task<T> Eventually<T>(
+        Func<Task<T?>> attempt,
+        CancellationToken cancellationToken)
         where T : class
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(Patience);
         while (true)
         {
-            if (await attempt() is { } found)
-            {
-                return found;
-            }
+            if (await attempt() is { } found) return found;
 
             await Task.Delay(TimeSpan.FromMilliseconds(500), timeout.Token);
         }
     }
 
     /// <summary>The messages Mailpit caught whose subject names this ticket, through its API.</summary>
-    private async Task<List<JsonObject>> EmailsAbout(string ticketSubject, CancellationToken cancellationToken)
+    private async Task<List<JsonObject>> EmailsAbout(
+        string ticketSubject,
+        CancellationToken cancellationToken)
     {
         using var mailpit = new HttpClient { BaseAddress = aspire.App.GetEndpoint("mailpit", "http") };
         var query = Uri.EscapeDataString($"subject:\"{ticketSubject}\"");
-        var found = await mailpit.GetFromJsonAsync<JsonObject>(new Uri($"/api/v1/search?query={query}", UriKind.Relative), cancellationToken);
+        var found = await mailpit.GetFromJsonAsync<JsonObject>(
+            new Uri($"/api/v1/search?query={query}", UriKind.Relative),
+            cancellationToken);
         return [.. found!["messages"]!.AsArray().Select(message => message!.AsObject())];
     }
 }

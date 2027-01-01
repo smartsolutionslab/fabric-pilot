@@ -10,6 +10,8 @@ internal static class Caller
         Ensure.That(user).IsNotNull();
 
         var subject = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value;
-        return Guid.TryParse(subject, out var id) ? id : throw new InvalidOperationException("The caller's token names no subject.");
+        return Guid.TryParse(
+            subject,
+            out var id) ? id : throw new InvalidOperationException("The caller's token names no subject.");
     }
 }

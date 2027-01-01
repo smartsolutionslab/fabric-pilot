@@ -50,19 +50,42 @@ public class TicketMappingsTests
     [Fact]
     public void A_queued_ticket_shows_its_tenant_status_and_assignee_beside_the_summary()
     {
-        var ticket = Ticket.Raise(TicketId.New(), "Printer offline", "It shows error 42.", TicketPriority.Urgent, Customers.Developer, [], RaisedAt).Value;
+        var ticket = Ticket.Raise(
+            TicketId.New(),
+            "Printer offline",
+            "It shows error 42.",
+            TicketPriority.Urgent,
+            Customers.Developer,
+            [],
+            RaisedAt).Value;
         ticket.ChangeStatus(TicketStatus.InProgress);
         ticket.AssignTo("staff");
 
         var queued = TicketMappings.ToQueuedTicketDtoExpression(_ => "tenant-b").Compile()(ticket);
 
-        queued.ShouldBe(new QueuedTicketDto(ticket.Id.Value, "tenant-b", "Printer offline", "Urgent", "InProgress", "staff", RaisedAt, 0));
+        var expected = new QueuedTicketDto(
+            ticket.Id.Value,
+            "tenant-b",
+            "Printer offline",
+            "Urgent",
+            "InProgress",
+            "staff",
+            RaisedAt,
+            0);
+        queued.ShouldBe(expected);
     }
 
     [Fact]
     public void A_staff_ticket_shows_its_tenant_status_and_assignee_beside_the_ticket()
     {
-        var ticket = Ticket.Raise(TicketId.New(), "Printer offline", "It shows error 42.", TicketPriority.Urgent, Customers.Developer, [], RaisedAt).Value;
+        var ticket = Ticket.Raise(
+            TicketId.New(),
+            "Printer offline",
+            "It shows error 42.",
+            TicketPriority.Urgent,
+            Customers.Developer,
+            [],
+            RaisedAt).Value;
 
         var dto = new TenantTicket("tenant-a", ticket).ToStaffTicketDto();
 

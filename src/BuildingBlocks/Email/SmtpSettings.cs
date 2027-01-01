@@ -63,10 +63,7 @@ public sealed record SmtpSettings
     {
         var userName = configuration[UserNameKey];
         var password = configuration[PasswordKey];
-        if (string.IsNullOrEmpty(userName) && string.IsNullOrEmpty(password))
-        {
-            return null;
-        }
+        if (string.IsNullOrEmpty(userName) && string.IsNullOrEmpty(password)) return null;
 
         if (string.IsNullOrEmpty(userName) || string.IsNullOrEmpty(password))
         {

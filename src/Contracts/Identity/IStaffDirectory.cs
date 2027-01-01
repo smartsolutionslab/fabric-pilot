@@ -11,5 +11,7 @@ public interface IStaffDirectory
     Task<IReadOnlyList<StaffMember>> ListAsync(CancellationToken cancellationToken);
 
     /// <summary>Whether a staff member has exactly this user name.</summary>
-    Task<bool> IsStaffAsync(string userName, CancellationToken cancellationToken);
+    Task<bool> IsStaffAsync(
+        string userName,
+        CancellationToken cancellationToken);
 }

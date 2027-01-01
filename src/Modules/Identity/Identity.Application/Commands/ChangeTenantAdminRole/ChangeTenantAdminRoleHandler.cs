@@ -4,10 +4,14 @@ using Microsoft.Extensions.Logging;
 
 namespace FabricPilot.Modules.Identity.Application.Commands.ChangeTenantAdminRole;
 
-public sealed class ChangeTenantAdminRoleHandler(ITenantUserDirectory directory, ILogger<ChangeTenantAdminRoleHandler> logger)
+public sealed class ChangeTenantAdminRoleHandler(
+    ITenantUserDirectory directory,
+    ILogger<ChangeTenantAdminRoleHandler> logger)
     : ICommandHandler<ChangeTenantAdminRole, Result<Unit, ApiError>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(ChangeTenantAdminRole command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        ChangeTenantAdminRole command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -19,16 +23,10 @@ public sealed class ChangeTenantAdminRoleHandler(ITenantUserDirectory directory,
         }
 
         var role = TenantRole.From(roleName);
-        if (role.IsFailure)
-        {
-            return Failure(IdentityFailures.From(role.Error));
-        }
+        if (role.IsFailure) return Failure(IdentityFailures.From(role.Error));
 
         var member = await TenantMembers.FindAsync(directory, group.Value, user, cancellationToken);
-        if (!member.HasValue)
-        {
-            return Failure(IdentityFailures.UserNotFound(user));
-        }
+        if (!member.HasValue) return Failure(IdentityFailures.UserNotFound(user));
 
         await directory.SetRoleAsync(member.Value.Id, role.Value, cancellationToken);
         IdentityAudit.RoleChanged(logger, caller, user, group.Value.TenantId, role.Value.Name);

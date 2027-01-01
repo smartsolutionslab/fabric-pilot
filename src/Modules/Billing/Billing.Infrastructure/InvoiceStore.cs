@@ -10,7 +10,11 @@ namespace FabricPilot.Modules.Billing.Infrastructure;
 /// <summary>Every read is filtered to the current tenant by the DbContext's query filter.</summary>
 public sealed class InvoiceStore(BillingDbContext context) : IInvoiceStore
 {
-    public async Task<PagedResult<InvoiceSummaryDto>> ListAsync(Sorting<InvoiceSortField> sorting, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<PagedResult<InvoiceSummaryDto>> ListAsync(
+        Sorting<InvoiceSortField> sorting,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(sorting).IsNotNull();
         Ensure.That(page).IsNotNull();
@@ -27,11 +31,15 @@ public sealed class InvoiceStore(BillingDbContext context) : IInvoiceStore
         return new PagedResult<InvoiceSummaryDto>(items, total, page.Value, pageSize.Value);
     }
 
-    public async Task<Option<Invoice>> ReadAsync(InvoiceId id, CancellationToken cancellationToken)
+    public async Task<Option<Invoice>> ReadAsync(
+        InvoiceId id,
+        CancellationToken cancellationToken)
     {
         Ensure.That(id).IsNotNull();
 
-        var invoice = await context.Set<Invoice>().AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+        var invoice = await context.Set<Invoice>().AsNoTracking().SingleOrDefaultAsync(
+            candidate => candidate.Id == id,
+            cancellationToken);
         return invoice is null ? Option<Invoice>.None : Option<Invoice>.Some(invoice);
     }
 }

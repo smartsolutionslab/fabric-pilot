@@ -112,7 +112,9 @@ if (mailpit is not null)
     // catcher is allowed none. A deployment gives the host its own SMTP server as the connection string mail
     // (smtp:// for STARTTLS, smtps:// for TLS), and its sender as Notifications:SenderAddress.
     var smtp = mailpit.GetEndpoint("smtp");
-    host.WithEnvironment("ConnectionStrings__mail", ReferenceExpression.Create($"smtp://{smtp.Property(EndpointProperty.Host)}:{smtp.Property(EndpointProperty.Port)}"))
+    host.WithEnvironment(
+        "ConnectionStrings__mail",
+        ReferenceExpression.Create($"smtp://{smtp.Property(EndpointProperty.Host)}:{smtp.Property(EndpointProperty.Port)}"))
         .WithEnvironment("Notifications__SenderAddress", "noreply@example.com")
         .WithEnvironment("Notifications__AllowUnencryptedSmtp", "true")
         .WaitFor(mailpit);

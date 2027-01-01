@@ -65,11 +65,19 @@ public class BillingInvoicesTests(AspireFixture aspire)
     public async Task An_invoice_issued_with_the_same_line_twice_is_stored_and_read_back_with_both_lines_and_their_total()
     {
         var toner = InvoiceLine.Describe("Toner", 2, 12.50m).Value;
-        var invoice = Invoice.Issue(InvoiceId.New(), Number(), new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), "EUR", [toner, toner]).Value;
+        var invoice = Invoice.Issue(
+            InvoiceId.New(),
+            Number(),
+            new DateOnly(2026, 11, 1),
+            new DateOnly(2026, 11, 30),
+            "EUR",
+            [toner, toner]).Value;
         await InvoicesTable.RecordAsync(aspire, "tenant-a", [invoice], TestContext.Current.CancellationToken);
         using var client = await aspire.CreateHostClientAsync("developer");
 
-        var listed = (await Json(client, Invoices))["items"]!.AsArray().Single(item => item!["id"]!.GetValue<Guid>() == invoice.Id.Value)!;
+        var listed = (await Json(
+            client,
+            Invoices))["items"]!.AsArray().Single(item => item!["id"]!.GetValue<Guid>() == invoice.Id.Value)!;
         using var response = await client.GetAsync(Pdf(invoice.Id.Value), TestContext.Current.CancellationToken);
 
         listed["total"]!.GetValue<decimal>().ShouldBe(50.00m);
@@ -115,7 +123,9 @@ public class BillingInvoicesTests(AspireFixture aspire)
         await InvoicesTable.RecordAsync(aspire, "tenant-a", [invoice], TestContext.Current.CancellationToken);
         using var client = await aspire.CreateHostClientAsync(user);
 
-        using var list = await client.GetAsync(new Uri(Invoices, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var list = await client.GetAsync(
+            new Uri(Invoices, UriKind.Relative),
+            TestContext.Current.CancellationToken);
         using var pdf = await client.GetAsync(Pdf(invoice.Id.Value), TestContext.Current.CancellationToken);
 
         list.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -127,7 +137,9 @@ public class BillingInvoicesTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var list = await client.GetAsync(new Uri(Invoices, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var list = await client.GetAsync(
+            new Uri(Invoices, UriKind.Relative),
+            TestContext.Current.CancellationToken);
         using var pdf = await client.GetAsync(Pdf(Guid.CreateVersion7()), TestContext.Current.CancellationToken);
 
         list.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -142,7 +154,9 @@ public class BillingInvoicesTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync("developer");
 
-        using var response = await client.GetAsync(new Uri($"/billing/invoices?{sort}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri($"/billing/invoices?{sort}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -152,16 +166,33 @@ public class BillingInvoicesTests(AspireFixture aspire)
     /// <summary>A number of its own for every invoice a test records, in a database the tests share: a Guid v7's random end.</summary>
     private static string Number() => "T-" + Guid.CreateVersion7().ToString("N")[2..];
 
-    private static Invoice Issued(string number, params (string Description, int Quantity, decimal UnitPrice)[] lines)
+    private static Invoice Issued(
+        string number,
+        params (string Description, int Quantity, decimal UnitPrice)[] lines)
     {
-        List<InvoiceLine> described = [.. lines.Select(line => InvoiceLine.Describe(line.Description, line.Quantity, line.UnitPrice).Value)];
-        return Invoice.Issue(InvoiceId.New(), number, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), "EUR", described).Value;
+        List<InvoiceLine> described = [.. lines.Select(line => InvoiceLine.Describe(
+            line.Description,
+            line.Quantity,
+            line.UnitPrice).Value)];
+        return Invoice.Issue(
+            InvoiceId.New(),
+            number,
+            new DateOnly(2026, 11, 1),
+            new DateOnly(2026, 11, 30),
+            "EUR",
+            described).Value;
     }
 
-    private static async Task<JsonNode> Json(HttpClient client, string path)
+    private static async Task<JsonNode> Json(
+        HttpClient client,
+        string path)
     {
-        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var response = await client.GetAsync(
+            new Uri(path, UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
     }
 }

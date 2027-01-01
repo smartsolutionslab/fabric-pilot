@@ -10,7 +10,11 @@ internal sealed class InMemoryInvoiceStore : IInvoiceStore
 {
     public List<Invoice> Saved { get; } = [];
 
-    public Task<PagedResult<InvoiceSummaryDto>> ListAsync(Sorting<InvoiceSortField> sorting, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public Task<PagedResult<InvoiceSummaryDto>> ListAsync(
+        Sorting<InvoiceSortField> sorting,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(sorting).IsNotNull();
         Ensure.That(page).IsNotNull();
@@ -24,7 +28,9 @@ internal sealed class InMemoryInvoiceStore : IInvoiceStore
         return Task.FromResult(new PagedResult<InvoiceSummaryDto>([.. items], Saved.Count, page.Value, pageSize.Value));
     }
 
-    public Task<Option<Invoice>> ReadAsync(InvoiceId id, CancellationToken cancellationToken)
+    public Task<Option<Invoice>> ReadAsync(
+        InvoiceId id,
+        CancellationToken cancellationToken)
     {
         var invoice = Saved.SingleOrDefault(candidate => candidate.Id == id);
         return Task.FromResult(invoice is null ? Option<Invoice>.None : Option<Invoice>.Some(invoice));

@@ -26,7 +26,10 @@ public sealed class RecordContractEndpoints : IEndpoint
     /// The handler runs in the route's tenant (<c>ForTenant()</c>, which checked it), so the command does not carry it.
     /// No endpoint reads one contract, so the answer is the new id without a location.
     /// </summary>
-    private static async Task<Results<Created<Guid>, ProblemHttpResult>> RecordAsync(RecordContract contract, IDispatcher dispatcher, CancellationToken cancellationToken)
+    private static async Task<Results<Created<Guid>, ProblemHttpResult>> RecordAsync(
+        RecordContract contract,
+        IDispatcher dispatcher,
+        CancellationToken cancellationToken)
     {
         Ensure.That(contract).IsNotNull();
 

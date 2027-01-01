@@ -11,7 +11,10 @@ public class TicketOrderingTests
     [InlineData(TicketSortField.RaisedAt, SortDirection.Descending, "Apple,Cherry,Banana")]
     [InlineData(TicketSortField.Subject, SortDirection.Ascending, "Apple,Banana,Cherry")]
     [InlineData(TicketSortField.Subject, SortDirection.Descending, "Cherry,Banana,Apple")]
-    public void Tickets_are_sorted_by_the_field_and_in_the_direction_asked_for(TicketSortField field, SortDirection direction, string expected)
+    public void Tickets_are_sorted_by_the_field_and_in_the_direction_asked_for(
+        TicketSortField field,
+        SortDirection direction,
+        string expected)
     {
         List<Ticket> tickets =
         [
@@ -25,6 +28,8 @@ public class TicketOrderingTests
         sorted.Select(ticket => ticket.Subject).ShouldBe(expected.Split(','));
     }
 
-    private static Ticket Raised(string subject, DateTimeOffset at) =>
+    private static Ticket Raised(
+        string subject,
+        DateTimeOffset at) =>
         Ticket.Raise(TicketId.New(), subject, "Description", TicketPriority.Normal, Customers.Developer, [], at).Value;
 }

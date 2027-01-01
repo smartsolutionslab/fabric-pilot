@@ -15,7 +15,14 @@ public class DownloadAttachmentTests
     public DownloadAttachmentTests()
     {
         var photo = new AttachmentFile(attachment, "photo.jpg", "image/jpeg", 4);
-        ticket = Ticket.Raise(TicketId.New(), "Subject", "Description", TicketPriority.Low, Customers.Developer, [photo], DateTimeOffset.UnixEpoch).Value;
+        ticket = Ticket.Raise(
+            TicketId.New(),
+            "Subject",
+            "Description",
+            TicketPriority.Low,
+            Customers.Developer,
+            [photo],
+            DateTimeOffset.UnixEpoch).Value;
         store.Saved.Add(ticket);
     }
 

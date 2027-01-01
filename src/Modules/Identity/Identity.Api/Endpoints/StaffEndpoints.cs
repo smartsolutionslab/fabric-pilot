@@ -15,8 +15,12 @@ public sealed class StaffEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapGet("/staff", async (Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                (await dispatcher.QueryAsync(new ListStaff(page ?? Page.First, pageSize ?? PageSize.Default), cancellationToken)).ToHttpResult())
+        endpoints.MapGet(
+            "/staff",
+            async (Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                    (await dispatcher.QueryAsync(
+                        new ListStaff(page ?? Page.First, pageSize ?? PageSize.Default),
+                        cancellationToken)).ToHttpResult())
             .WithTags("Identity")
             .RequireAuthorization(IdentityPolicyNames.ListStaff);
     }

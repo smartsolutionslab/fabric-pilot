@@ -23,7 +23,9 @@ public class NotificationsSmtpAuthenticationTests(AspireFixture aspire)
         var subject = $"Signed in {Guid.CreateVersion7()}";
 
         await Sender(AspireFixture.SmtpUserName, AspireFixture.SmtpPassword)
-            .SendAsync(new EmailMessage("customer@example.com", subject, "Sent by a signed-in client."), cancellationToken);
+            .SendAsync(
+                new EmailMessage("customer@example.com", subject, "Sent by a signed-in client."),
+                cancellationToken);
 
         (await CaughtAsync(subject, cancellationToken)).ShouldBe(1);
     }
@@ -40,7 +42,9 @@ public class NotificationsSmtpAuthenticationTests(AspireFixture aspire)
         (await CaughtAsync(subject, cancellationToken)).ShouldBe(0);
     }
 
-    private MailKitEmailSender Sender(string userName, string password)
+    private MailKitEmailSender Sender(
+        string userName,
+        string password)
     {
         var smtp = aspire.App.GetEndpoint(AspireFixture.AuthenticatingSmtp, "smtp");
         Dictionary<string, string?> settings = new()
@@ -58,11 +62,20 @@ public class NotificationsSmtpAuthenticationTests(AspireFixture aspire)
     }
 
     /// <summary>How many messages the authenticating Mailpit caught with this subject, through its API.</summary>
-    private async Task<int> CaughtAsync(string subject, CancellationToken cancellationToken)
+    private async Task<int> CaughtAsync(
+        string subject,
+        CancellationToken cancellationToken)
     {
-        using var mailpit = new HttpClient { BaseAddress = aspire.App.GetEndpoint(AspireFixture.AuthenticatingSmtp, "http") };
+        using var mailpit = new HttpClient
+        {
+            BaseAddress = aspire.App.GetEndpoint(
+            AspireFixture.AuthenticatingSmtp,
+            "http")
+        };
         var query = Uri.EscapeDataString($"subject:\"{subject}\"");
-        var found = await mailpit.GetFromJsonAsync<JsonObject>(new Uri($"/api/v1/search?query={query}", UriKind.Relative), cancellationToken);
+        var found = await mailpit.GetFromJsonAsync<JsonObject>(
+            new Uri($"/api/v1/search?query={query}", UriKind.Relative),
+            cancellationToken);
         return found!["messages"]!.AsArray().Count;
     }
 }

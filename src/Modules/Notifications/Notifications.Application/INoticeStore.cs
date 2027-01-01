@@ -9,10 +9,16 @@ public interface INoticeStore
     void Add(Notice notice);
 
     /// <summary>The notice an integration event caused, tracked: what changes on it is saved.</summary>
-    Task<Option<Notice>> FindCausedByAsync(Guid eventIdentifier, CancellationToken cancellationToken);
+    Task<Option<Notice>> FindCausedByAsync(
+        Guid eventIdentifier,
+        CancellationToken cancellationToken);
 
     /// <summary>One page of the recipient's notices, newest first, projected in the database.</summary>
-    Task<PagedResult<NoticeDto>> ListAsync(string recipient, Page page, PageSize pageSize, CancellationToken cancellationToken);
+    Task<PagedResult<NoticeDto>> ListAsync(
+        string recipient,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken);
 
     Task SaveAsync(CancellationToken cancellationToken);
 }

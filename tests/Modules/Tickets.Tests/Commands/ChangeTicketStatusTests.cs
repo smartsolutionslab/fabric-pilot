@@ -15,7 +15,14 @@ public class ChangeTicketStatusTests
     public ChangeTicketStatusTests()
     {
         unitOfWork = new RecordingUnitOfWork(tickets);
-        ticket = Ticket.Raise(TicketId.New(), "Printer offline", "Error 42.", TicketPriority.High, Customers.Developer, [], DateTimeOffset.UnixEpoch).Value;
+        ticket = Ticket.Raise(
+            TicketId.New(),
+            "Printer offline",
+            "Error 42.",
+            TicketPriority.High,
+            Customers.Developer,
+            [],
+            DateTimeOffset.UnixEpoch).Value;
         tickets.Saved.Add(ticket);
     }
 

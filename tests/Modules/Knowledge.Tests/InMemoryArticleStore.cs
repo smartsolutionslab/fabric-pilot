@@ -13,19 +13,34 @@ internal sealed class InMemoryArticleStore : IArticleStore
 
     public void Add(Article article) => pending.Add(article);
 
-    public Task<Option<Article>> FindAsync(ArticleId id, CancellationToken cancellationToken) => Task.FromResult(Find(id));
+    public Task<Option<Article>> FindAsync(
+        ArticleId id,
+        CancellationToken cancellationToken) => Task.FromResult(Find(id));
 
-    public Task<Option<Article>> ReadAsync(ArticleId id, CancellationToken cancellationToken) => Task.FromResult(Find(id));
+    public Task<Option<Article>> ReadAsync(
+        ArticleId id,
+        CancellationToken cancellationToken) => Task.FromResult(Find(id));
 
-    public Task<PagedResult<ArticleSummaryDto>> ListAsync(Sorting<ArticleSortField> sorting, Page page, PageSize pageSize, CancellationToken cancellationToken) =>
+    public Task<PagedResult<ArticleSummaryDto>> ListAsync(
+        Sorting<ArticleSortField> sorting,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken) =>
         Task.FromResult(PageOf(Saved.AsQueryable(), sorting, page, pageSize));
 
     /// <summary>The database store matches with ILIKE; in memory, the same thing is an ordinal comparison without case.</summary>
-    public Task<PagedResult<ArticleSummaryDto>> SearchPublishedAsync(string search, Sorting<ArticleSortField> sorting, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public Task<PagedResult<ArticleSummaryDto>> SearchPublishedAsync(
+        string search,
+        Sorting<ArticleSortField> sorting,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         var term = search.Trim();
         var matching = Saved.AsQueryable().Published()
-            .Where(article => term.Length == 0 || article.Title.Contains(term, StringComparison.OrdinalIgnoreCase) || article.Body.Contains(term, StringComparison.OrdinalIgnoreCase));
+            .Where(article => term.Length == 0 || article.Title.Contains(
+                term,
+                StringComparison.OrdinalIgnoreCase) || article.Body.Contains(term, StringComparison.OrdinalIgnoreCase));
         return Task.FromResult(PageOf(matching, sorting, page, pageSize));
     }
 
@@ -35,7 +50,11 @@ internal sealed class InMemoryArticleStore : IArticleStore
         pending.Clear();
     }
 
-    private static PagedResult<ArticleSummaryDto> PageOf(IQueryable<Article> articles, Sorting<ArticleSortField> sorting, Page page, PageSize pageSize)
+    private static PagedResult<ArticleSummaryDto> PageOf(
+        IQueryable<Article> articles,
+        Sorting<ArticleSortField> sorting,
+        Page page,
+        PageSize pageSize)
     {
         var items = articles
             .SortedBy(sorting)

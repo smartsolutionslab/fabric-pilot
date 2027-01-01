@@ -13,7 +13,11 @@ public sealed class Article : AggregateRoot<ArticleId>
 
     public const int MaximumBodyLength = 20_000;
 
-    private Article(ArticleId id, string title, string body, DateTimeOffset changedAt)
+    private Article(
+        ArticleId id,
+        string title,
+        string body,
+        DateTimeOffset changedAt)
         : base(id)
     {
         Title = title;
@@ -40,27 +44,28 @@ public sealed class Article : AggregateRoot<ArticleId>
     /// </summary>
     public bool NeedsIndexing { get; private set; }
 
-    public static Result<Article, ArticleError> Write(ArticleId id, string title, string body, DateTimeOffset writtenAt)
+    public static Result<Article, ArticleError> Write(
+        ArticleId id,
+        string title,
+        string body,
+        DateTimeOffset writtenAt)
     {
         Ensure.That(id).IsNotNull();
 
         var checkedText = Checked(title, body);
-        if (checkedText.IsFailure)
-        {
-            return Failure(checkedText.Error);
-        }
+        if (checkedText.IsFailure) return Failure(checkedText.Error);
 
         var (trimmedTitle, trimmedBody) = checkedText.Value;
         return Success(new Article(id, trimmedTitle, trimmedBody, writtenAt));
     }
 
-    public Result<Unit, ArticleError> Edit(string title, string body, DateTimeOffset editedAt)
+    public Result<Unit, ArticleError> Edit(
+        string title,
+        string body,
+        DateTimeOffset editedAt)
     {
         var checkedText = Checked(title, body);
-        if (checkedText.IsFailure)
-        {
-            return Failure(checkedText.Error);
-        }
+        if (checkedText.IsFailure) return Failure(checkedText.Error);
 
         (Title, Body) = checkedText.Value;
         ChangedAt = editedAt;
@@ -70,10 +75,7 @@ public sealed class Article : AggregateRoot<ArticleId>
 
     public Result<Unit, ArticleError> Publish(DateTimeOffset publishedAt)
     {
-        if (State == ArticleState.Published)
-        {
-            return Failure(ArticleErrors.AlreadyPublished(Id));
-        }
+        if (State == ArticleState.Published) return Failure(ArticleErrors.AlreadyPublished(Id));
 
         State = ArticleState.Published;
         PublishedAt = publishedAt;
@@ -86,7 +88,9 @@ public sealed class Article : AggregateRoot<ArticleId>
     /// <summary>The search index holds the article as it now stands.</summary>
     public void MarkIndexed() => NeedsIndexing = false;
 
-    private static Result<(string Title, string Body), ArticleError> Checked(string title, string body)
+    private static Result<(string Title, string Body), ArticleError> Checked(
+        string title,
+        string body)
     {
         Ensure.That(title).IsNotNull();
         Ensure.That(body).IsNotNull();

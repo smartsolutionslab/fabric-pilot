@@ -18,9 +18,13 @@ public class IdentityStaffTests(AspireFixture aspire)
     {
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.GetAsync(new Uri(Staff, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await staff.GetAsync(
+            new Uri(Staff, UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var page = (await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!;
         var members = page["items"]!.AsArray().Select(item => item!.AsObject()).ToList();
         members.Select(member => member["userName"]!.GetValue<string>()).ShouldBe(["staff", "staff-b"]);
@@ -34,7 +38,9 @@ public class IdentityStaffTests(AspireFixture aspire)
     {
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.GetAsync(new Uri("/identity/staff?page=2&pageSize=1", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await staff.GetAsync(
+            new Uri("/identity/staff?page=2&pageSize=1", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         var page = (await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!;
         page["items"]!.AsArray().Select(item => item!["userName"]!.GetValue<string>()).ShouldBe(["staff-b"]);
@@ -50,7 +56,9 @@ public class IdentityStaffTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync(user);
 
-        using var response = await client.GetAsync(new Uri(Staff, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(Staff, UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -60,7 +68,9 @@ public class IdentityStaffTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.GetAsync(new Uri(Staff, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(Staff, UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }

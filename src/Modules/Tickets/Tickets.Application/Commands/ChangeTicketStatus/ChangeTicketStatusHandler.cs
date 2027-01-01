@@ -8,10 +8,14 @@ namespace FabricPilot.Modules.Tickets.Application.Commands.ChangeTicketStatus;
 /// Saves the new status together with <see cref="TicketStatusChangedV1"/>, which tells the customer who raised the
 /// ticket. A ticket that has the status already changes nothing and tells nobody, so a request sent twice notifies once.
 /// </summary>
-public sealed class ChangeTicketStatusHandler(ITicketStore tickets, ITicketsUnitOfWork unitOfWork)
+public sealed class ChangeTicketStatusHandler(
+    ITicketStore tickets,
+    ITicketsUnitOfWork unitOfWork)
     : ICommandHandler<ChangeTicketStatus, Result<Unit, ApiError>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(ChangeTicketStatus command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        ChangeTicketStatus command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -22,17 +26,11 @@ public sealed class ChangeTicketStatusHandler(ITicketStore tickets, ITicketsUnit
         }
 
         var found = await tickets.FindAsync(new TicketId(ticketId), cancellationToken);
-        if (!found.HasValue)
-        {
-            return Failure(TicketsFailures.TicketNotFound(ticketId));
-        }
+        if (!found.HasValue) return Failure(TicketsFailures.TicketNotFound(ticketId));
 
         var ticket = found.Value;
         var previous = ticket.Status;
-        if (!ticket.ChangeStatus(Enum.Parse<TicketStatus>(statusName)))
-        {
-            return Success(Unit.Value);
-        }
+        if (!ticket.ChangeStatus(Enum.Parse<TicketStatus>(statusName))) return Success(Unit.Value);
 
         var statusChanged = new TicketStatusChangedV1(
             ticket.Id.Value,

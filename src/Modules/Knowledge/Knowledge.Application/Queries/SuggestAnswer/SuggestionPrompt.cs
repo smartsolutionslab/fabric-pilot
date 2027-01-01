@@ -27,7 +27,9 @@ public static partial class SuggestionPrompt
         RespectRequiredConstructorParameters = true,
     };
 
-    public static IReadOnlyList<ChatMessage> Messages(string question, IReadOnlyList<ArticlePassage> passages)
+    public static IReadOnlyList<ChatMessage> Messages(
+        string question,
+        IReadOnlyList<ArticlePassage> passages)
     {
         Ensure.That(question).IsNotNull();
         Ensure.That(passages).IsNotNull();
@@ -36,7 +38,9 @@ public static partial class SuggestionPrompt
         data.Append(CultureInfo.InvariantCulture, $"<ticket>\n{Defused(question)}\n</ticket>\n\n<passages>\n");
         foreach (var (index, passage) in passages.Index())
         {
-            data.Append(CultureInfo.InvariantCulture, $"<passage number=\"{index + 1}\">\n{Defused(passage.Text)}\n</passage>\n");
+            data.Append(
+                CultureInfo.InvariantCulture,
+                $"<passage number=\"{index + 1}\">\n{Defused(passage.Text)}\n</passage>\n");
         }
 
         data.Append("</passages>");
@@ -46,7 +50,10 @@ public static partial class SuggestionPrompt
     /// <summary>A new set of options for every request, since a client may change the ones it is given.</summary>
     public static ChatOptions Options() => new()
     {
-        ResponseFormat = ChatResponseFormat.ForJsonSchema<ModelSuggestion>(Json, "suggested_answer", "An answer to the ticket drafted from the numbered passages, and the passages it uses."),
+        ResponseFormat = ChatResponseFormat.ForJsonSchema<ModelSuggestion>(
+            Json,
+            "suggested_answer",
+            "An answer to the ticket drafted from the numbered passages, and the passages it uses."),
     };
 
     /// <summary>The model's answer in the shape it was asked for, or none when it is not.</summary>

@@ -13,7 +13,9 @@ public static class TicketsFailures
         InvalidDescription invalidDescription => ApiError.From(invalidDescription, HttpStatusCode.UnprocessableEntity),
         TooManyAttachments tooManyAttachments => ApiError.From(tooManyAttachments, HttpStatusCode.UnprocessableEntity),
         AttachmentTooLarge attachmentTooLarge => ApiError.From(attachmentTooLarge, HttpStatusCode.UnprocessableEntity),
-        InvalidAttachmentName invalidAttachmentName => ApiError.From(invalidAttachmentName, HttpStatusCode.UnprocessableEntity),
+        InvalidAttachmentName invalidAttachmentName => ApiError.From(
+            invalidAttachmentName,
+            HttpStatusCode.UnprocessableEntity),
         InvalidAssignee invalidAssignee => ApiError.From(invalidAssignee, HttpStatusCode.UnprocessableEntity),
     };
 
@@ -25,5 +27,7 @@ public static class TicketsFailures
 
     public static ApiError AssigneeNotStaff(string assignee) => new AssigneeNotStaff(assignee);
 
-    public static ApiError AttachmentNotFound(Guid ticket, Guid attachment) => new AttachmentNotFound(ticket, attachment);
+    public static ApiError AttachmentNotFound(
+        Guid ticket,
+        Guid attachment) => new AttachmentNotFound(ticket, attachment);
 }

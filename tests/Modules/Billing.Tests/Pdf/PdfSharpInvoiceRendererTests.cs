@@ -32,7 +32,13 @@ public class PdfSharpInvoiceRendererTests
     [Fact]
     public void The_pdf_prints_its_gregorian_dates_under_a_host_culture_with_another_calendar()
     {
-        var invoice = Invoice.Issue(InvoiceId.New(), "2026-0045", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), "EUR", [Line("Toner", 1, 10m)]).Value;
+        var invoice = Invoice.Issue(
+            InvoiceId.New(),
+            "2026-0045",
+            new DateOnly(2026, 11, 1),
+            new DateOnly(2026, 11, 30),
+            "EUR",
+            [Line("Toner", 1, 10m)]).Value;
         var hostCulture = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");
 
@@ -53,8 +59,19 @@ public class PdfSharpInvoiceRendererTests
     public void An_invoice_with_the_most_lines_of_the_longest_descriptions_is_rendered_whole_over_several_pages()
     {
         List<InvoiceLine> lines = [.. Enumerable.Range(1, Invoice.MaximumLines)
-            .Select(number => Line($"Line {number:000} " + string.Join(' ', Enumerable.Repeat("description", 20))[..(InvoiceLine.MaximumDescriptionLength - 9)], 1, 1m))];
-        var invoice = Invoice.Issue(InvoiceId.New(), "2026-0043", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), "EUR", lines).Value;
+            .Select(number => Line(
+                $"Line {number:000} " + string.Join(
+                    ' ',
+                    Enumerable.Repeat("description", 20))[..(InvoiceLine.MaximumDescriptionLength - 9)],
+                1,
+                1m))];
+        var invoice = Invoice.Issue(
+            InvoiceId.New(),
+            "2026-0043",
+            new DateOnly(2026, 11, 1),
+            new DateOnly(2026, 11, 30),
+            "EUR",
+            lines).Value;
 
         var pdf = new PdfSharpInvoiceRenderer().Render(invoice);
 
@@ -72,7 +89,13 @@ public class PdfSharpInvoiceRendererTests
     [Fact]
     public void A_description_outside_the_western_european_code_page_keeps_every_character()
     {
-        var invoice = Invoice.Issue(InvoiceId.New(), "2026-0044", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), "PLN", [Line("Serwis drukarek Łódź – Żółć", 1, 10m)]).Value;
+        var invoice = Invoice.Issue(
+            InvoiceId.New(),
+            "2026-0044",
+            new DateOnly(2026, 11, 1),
+            new DateOnly(2026, 11, 30),
+            "PLN",
+            [Line("Serwis drukarek Łódź – Żółć", 1, 10m)]).Value;
 
         var text = Text(new PdfSharpInvoiceRenderer().Render(invoice));
 
@@ -83,7 +106,13 @@ public class PdfSharpInvoiceRendererTests
     public void The_widest_invoice_number_of_the_longest_length_fits_on_the_page_whole()
     {
         var number = new string('W', Invoice.MaximumNumberLength);
-        var invoice = Invoice.Issue(InvoiceId.New(), number, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), "EUR", [Line("Toner", 1, 10m)]).Value;
+        var invoice = Invoice.Issue(
+            InvoiceId.New(),
+            number,
+            new DateOnly(2026, 11, 1),
+            new DateOnly(2026, 11, 30),
+            "EUR",
+            [Line("Toner", 1, 10m)]).Value;
 
         var pdf = new PdfSharpInvoiceRenderer().Render(invoice);
 
@@ -93,7 +122,10 @@ public class PdfSharpInvoiceRendererTests
         page.Letters.ShouldAllBe(letter => letter.BoundingBox.Left >= 0 && letter.BoundingBox.Right <= page.Width);
     }
 
-    private static InvoiceLine Line(string description, int quantity, decimal unitPrice) =>
+    private static InvoiceLine Line(
+        string description,
+        int quantity,
+        decimal unitPrice) =>
         InvoiceLine.Describe(description, quantity, unitPrice).Value;
 
     /// <summary>Every word of every page, in reading order, one space apart.</summary>

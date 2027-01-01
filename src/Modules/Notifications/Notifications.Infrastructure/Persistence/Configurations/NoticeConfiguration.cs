@@ -19,7 +19,9 @@ public sealed class NoticeConfiguration : IEntityTypeConfiguration<Notice>
 
         builder.ToTable("notices");
         builder.HasKey(notice => notice.Id);
-        builder.Property(notice => notice.Id).HasColumnName("id").HasConversion(id => id.Value, value => new NoticeId(value)).ValueGeneratedNever();
+        builder.Property(notice => notice.Id).HasColumnName("id").HasConversion(
+            id => id.Value,
+            value => new NoticeId(value)).ValueGeneratedNever();
         builder.Property(notice => notice.CausingEvent).HasColumnName("causing_event").IsRequired();
         builder.Property(notice => notice.Recipient).HasColumnName("recipient").HasMaxLength(MaximumRecipientLength).IsRequired();
         builder.Property(notice => notice.TicketId).HasColumnName("ticket_id").IsRequired();

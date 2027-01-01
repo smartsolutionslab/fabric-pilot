@@ -10,10 +10,14 @@ namespace FabricPilot.BuildingBlocks.Blobs;
 /// read from <see cref="ITenantContext"/> and never from the caller, so a name opens only the tenant's own files,
 /// whatever was looked up before: without a tenant nothing is opened and nothing is stored.
 /// </summary>
-public sealed class AzureBlobStore(BlobContainerClient container, ITenantContext tenants) : IBlobStore
+public sealed class AzureBlobStore(
+    BlobContainerClient container,
+    ITenantContext tenants) : IBlobStore
 {
     /// <summary>Where the tenant's blob of that name is kept in the container.</summary>
-    public static string TenantName(string tenant, string name)
+    public static string TenantName(
+        string tenant,
+        string name)
     {
         Ensure.That(tenant).IsNotNullOrWhiteSpace();
         Ensure.That(name).IsNotNullOrWhiteSpace();
@@ -21,23 +25,29 @@ public sealed class AzureBlobStore(BlobContainerClient container, ITenantContext
         return $"{tenant}/{name}";
     }
 
-    public async Task UploadAsync(string name, Stream content, CancellationToken cancellationToken)
+    public async Task UploadAsync(
+        string name,
+        Stream content,
+        CancellationToken cancellationToken)
     {
         var tenant = tenants.TenantId ?? throw new InvalidOperationException($"Cannot store '{name}' without a tenant.");
         await container.CreateIfNotExistsAsync(PublicAccessType.None, cancellationToken: cancellationToken);
-        await container.GetBlobClient(TenantName(tenant, name)).UploadAsync(content, overwrite: true, cancellationToken);
+        await container.GetBlobClient(TenantName(tenant, name)).UploadAsync(
+            content,
+            overwrite: true,
+            cancellationToken);
     }
 
-    public async Task<Option<Stream>> OpenReadAsync(string name, CancellationToken cancellationToken)
+    public async Task<Option<Stream>> OpenReadAsync(
+        string name,
+        CancellationToken cancellationToken)
     {
-        if (tenants.TenantId is not { } tenant)
-        {
-            return Option<Stream>.None;
-        }
+        if (tenants.TenantId is not { } tenant) return Option<Stream>.None;
 
         try
         {
-            var download = await container.GetBlobClient(TenantName(tenant, name)).DownloadStreamingAsync(cancellationToken: cancellationToken);
+            var blob = container.GetBlobClient(TenantName(tenant, name));
+            var download = await blob.DownloadStreamingAsync(cancellationToken: cancellationToken);
             return Option<Stream>.Some(download.Value.Content);
         }
         catch (RequestFailedException missing) when (missing.ErrorCode == BlobErrorCode.BlobNotFound || missing.ErrorCode == BlobErrorCode.ContainerNotFound)

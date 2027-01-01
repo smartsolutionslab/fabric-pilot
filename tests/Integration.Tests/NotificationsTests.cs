@@ -28,28 +28,42 @@ public class NotificationsTests(AspireFixture aspire)
         using var customer = await aspire.CreateHostClientAsync("developer");
         var ticketId = Guid.CreateVersion7();
         var subject = $"Printer offline {ticketId}";
-        var changed = new TicketStatusChangedV1(ticketId, subject, "Open", "InProgress", Subject(customer), "developer@example.com")
+        var changed = new TicketStatusChangedV1(
+            ticketId,
+            subject,
+            "Open",
+            "InProgress",
+            Subject(customer),
+            "developer@example.com")
         {
             Metadata = new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow(), "tenant-a"),
         };
 
-        await using (var publisher = await TicketsEventPublisher.StartAsync(await Broker(cancellationToken), cancellationToken))
+        await using (var publisher = await TicketsEventPublisher.StartAsync(
+            await Broker(cancellationToken),
+            cancellationToken))
         {
             await publisher.PublishAsync(changed);
             await publisher.PublishAsync(changed);
 
-            var notice = await Eventually(async () => NoticesFor(await Json(customer, Notices), ticketId).SingleOrDefault(), cancellationToken);
+            var notice = await Eventually(
+                async () => NoticesFor(await Json(customer, Notices), ticketId).SingleOrDefault(),
+                cancellationToken);
             notice["text"]!.GetValue<string>().ShouldBe($"Your ticket \"{subject}\" is now in progress.");
         }
 
-        var emails = await Eventually(async () => await EmailsAbout(subject, cancellationToken) is { Count: > 0 } found ? found : null, cancellationToken);
+        var emails = await Eventually(
+            async () => await EmailsAbout(subject, cancellationToken) is { Count: > 0 } found ? found : null,
+            cancellationToken);
         // The second delivery has had time to arrive; it must add nothing.
         await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
         emails = await EmailsAbout(subject, cancellationToken);
         var email = emails.ShouldHaveSingleItem()!;
         email["To"]!.AsArray().Select(address => address!["Address"]!.GetValue<string>()).ShouldBe(["developer@example.com"]);
         email["Subject"]!.GetValue<string>().ShouldBe($"Your ticket \"{subject}\" is now in progress");
-        (await EmailText(email["ID"]!.GetValue<string>(), cancellationToken)).ShouldContain("changed from open to in progress.");
+        (await EmailText(
+            email["ID"]!.GetValue<string>(),
+            cancellationToken)).ShouldContain("changed from open to in progress.");
         NoticesFor(await Json(customer, Notices), ticketId).ShouldHaveSingleItem();
     }
 
@@ -60,15 +74,25 @@ public class NotificationsTests(AspireFixture aspire)
         using var customer = await aspire.CreateHostClientAsync("developer");
         using var otherTenant = await aspire.CreateHostClientAsync("developer-b");
         var ticketId = Guid.CreateVersion7();
-        var changed = new TicketStatusChangedV1(ticketId, $"Mine only {ticketId}", "Open", "InProgress", Subject(customer), "developer@example.com")
+        var changed = new TicketStatusChangedV1(
+            ticketId,
+            $"Mine only {ticketId}",
+            "Open",
+            "InProgress",
+            Subject(customer),
+            "developer@example.com")
         {
             Metadata = new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow(), "tenant-a"),
         };
 
-        await using (var publisher = await TicketsEventPublisher.StartAsync(await Broker(cancellationToken), cancellationToken))
+        await using (var publisher = await TicketsEventPublisher.StartAsync(
+            await Broker(cancellationToken),
+            cancellationToken))
         {
             await publisher.PublishAsync(changed);
-            await Eventually(async () => NoticesFor(await Json(customer, Notices), ticketId).SingleOrDefault(), cancellationToken);
+            await Eventually(
+                async () => NoticesFor(await Json(customer, Notices), ticketId).SingleOrDefault(),
+                cancellationToken);
         }
 
         NoticesFor(await Json(otherTenant, Notices), ticketId).ShouldBeEmpty();
@@ -99,32 +123,37 @@ public class NotificationsTests(AspireFixture aspire)
     /// <summary>The Keycloak user id (<c>sub</c>) in the client's access token: whom a ticket's events name as its customer.</summary>
     private static string Subject(HttpClient client)
     {
-        var payload = client.DefaultRequestHeaders.Authorization!.Parameter!.Split('.')[1].Replace('-', '+').Replace('_', '/');
+        var payload = client.DefaultRequestHeaders.Authorization!.Parameter!.Split('.')[1].Replace(
+            '-',
+            '+').Replace('_', '/');
         payload = payload.PadRight(payload.Length + ((4 - (payload.Length % 4)) % 4), '=');
         using var claims = JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(payload)));
         return claims.RootElement.GetProperty("sub").GetString()!;
     }
 
-    private static IEnumerable<JsonObject> NoticesFor(JsonObject page, Guid ticketId) =>
+    private static IEnumerable<JsonObject> NoticesFor(
+        JsonObject page,
+        Guid ticketId) =>
         page["items"]!.AsArray().Select(item => item!.AsObject()).Where(item => item["ticketId"]!.GetValue<Guid>() == ticketId);
 
-    private static async Task<T> Eventually<T>(Func<Task<T?>> attempt, CancellationToken cancellationToken)
+    private static async Task<T> Eventually<T>(
+        Func<Task<T?>> attempt,
+        CancellationToken cancellationToken)
         where T : class
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(Patience);
         while (true)
         {
-            if (await attempt() is { } found)
-            {
-                return found;
-            }
+            if (await attempt() is { } found) return found;
 
             await Task.Delay(TimeSpan.FromMilliseconds(500), timeout.Token);
         }
     }
 
-    private static async Task<JsonObject> Json(HttpClient client, Uri path)
+    private static async Task<JsonObject> Json(
+        HttpClient client,
+        Uri path)
     {
         using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, $"GET {path}");
@@ -136,19 +165,27 @@ public class NotificationsTests(AspireFixture aspire)
             ?? throw new InvalidOperationException("The AppHost gave no connection string for the broker.");
 
     /// <summary>The messages Mailpit caught whose subject names this ticket, through its API.</summary>
-    private async Task<List<JsonObject>> EmailsAbout(string ticketSubject, CancellationToken cancellationToken)
+    private async Task<List<JsonObject>> EmailsAbout(
+        string ticketSubject,
+        CancellationToken cancellationToken)
     {
         using var mailpit = new HttpClient { BaseAddress = aspire.App.GetEndpoint("mailpit", "http") };
         var query = Uri.EscapeDataString($"subject:\"{ticketSubject}\"");
-        var found = await mailpit.GetFromJsonAsync<JsonObject>(new Uri($"/api/v1/search?query={query}", UriKind.Relative), cancellationToken);
+        var found = await mailpit.GetFromJsonAsync<JsonObject>(
+            new Uri($"/api/v1/search?query={query}", UriKind.Relative),
+            cancellationToken);
         return [.. found!["messages"]!.AsArray().Select(message => message!.AsObject())];
     }
 
     /// <summary>The plain-text body of one message Mailpit caught, through its API.</summary>
-    private async Task<string> EmailText(string id, CancellationToken cancellationToken)
+    private async Task<string> EmailText(
+        string id,
+        CancellationToken cancellationToken)
     {
         using var mailpit = new HttpClient { BaseAddress = aspire.App.GetEndpoint("mailpit", "http") };
-        var message = await mailpit.GetFromJsonAsync<JsonObject>(new Uri($"/api/v1/message/{id}", UriKind.Relative), cancellationToken);
+        var message = await mailpit.GetFromJsonAsync<JsonObject>(
+            new Uri($"/api/v1/message/{id}", UriKind.Relative),
+            cancellationToken);
         return message!["Text"]!.GetValue<string>();
     }
 }

@@ -17,8 +17,12 @@ public sealed class NoticeEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapGroup("/notices").WithTags("Notifications")
-            .MapGet(string.Empty, async (Page? page, PageSize? pageSize, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                (await dispatcher.QueryAsync(new ListNotices(Recipient(user), page ?? Page.First, pageSize ?? PageSize.Default), cancellationToken)).ToHttpResult())
+            .MapGet(
+                string.Empty,
+                async (Page? page, PageSize? pageSize, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                    (await dispatcher.QueryAsync(
+                        new ListNotices(Recipient(user), page ?? Page.First, pageSize ?? PageSize.Default),
+                        cancellationToken)).ToHttpResult())
             .RequireAuthorization(NotificationsPolicyNames.ReadOwnNotices);
     }
 

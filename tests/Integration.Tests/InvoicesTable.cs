@@ -14,7 +14,11 @@ namespace FabricPilot.Integration.Tests;
 /// </summary>
 public static class InvoicesTable
 {
-    public static async Task RecordAsync(AspireFixture aspire, string tenantId, IReadOnlyList<Invoice> invoices, CancellationToken cancellationToken)
+    public static async Task RecordAsync(
+        AspireFixture aspire,
+        string tenantId,
+        IReadOnlyList<Invoice> invoices,
+        CancellationToken cancellationToken)
     {
         Ensure.That(aspire).IsNotNull();
         Ensure.That(invoices).IsNotNull();
