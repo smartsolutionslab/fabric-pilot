@@ -10,6 +10,7 @@ namespace FabricPilot.Integration.Tests;
 /// A customer lists their own tenant's invoices and downloads each as a PDF whose text holds the number, the lines and
 /// the total; another tenant's invoice is not found, never forbidden.
 /// </summary>
+[Trait("Module", "Billing")]
 public class BillingInvoicesTests(AspireFixture aspire)
 {
     private const string Invoices = "/billing/invoices?page=1&pageSize=100";

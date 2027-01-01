@@ -10,6 +10,7 @@ namespace FabricPilot.Integration.Tests;
 /// Raising a ticket with attachments through the host, against the AppHost's database and its Azurite blob storage:
 /// the files go to blob storage and come back unchanged, only within the tenant that raised the ticket.
 /// </summary>
+[Trait("Module", "Tickets")]
 public class TicketAttachmentsTests(AspireFixture aspire)
 {
     private const long SizeLimit = 10 * 1024 * 1024;

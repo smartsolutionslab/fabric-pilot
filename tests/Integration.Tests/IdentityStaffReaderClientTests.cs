@@ -15,6 +15,7 @@ namespace FabricPilot.Integration.Tests;
 /// view-realm. So the client holds query-users and view-realm, both read-only, and the write client keeps manage-users
 /// alone (docs/adr/0053).
 /// </summary>
+[Trait("Module", "Identity")]
 public class IdentityStaffReaderClientTests(AspireFixture aspire)
 {
     private const string Realm = "/admin/realms/fabric-pilot";

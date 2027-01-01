@@ -27,13 +27,14 @@ public class ChangeTicketStatusTests
         result.IsSuccess.ShouldBeTrue();
         ticket.Status.ShouldBe(TicketStatus.Resolved);
         unitOfWork.Commits.ShouldBe(1);
-        unitOfWork.Sent.ShouldHaveSingleItem().ShouldBe(new TicketStatusChangedV1(
+        var told = new TicketStatusChangedV1(
             ticket.Id.Value,
             "Printer offline",
             "Open",
             "Resolved",
             Customers.Developer.UserId,
-            Customers.Developer.Email));
+            Customers.Developer.Email);
+        unitOfWork.Sent.ShouldHaveSingleItem().ShouldBe(told);
     }
 
     [Fact]

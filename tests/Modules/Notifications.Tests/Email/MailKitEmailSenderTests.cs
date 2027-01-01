@@ -1,5 +1,5 @@
 using FabricPilot.Modules.Notifications.Application;
-using FabricPilot.Modules.Notifications.Infrastructure.Email;
+using FabricPilot.BuildingBlocks.Email;
 using MailKit.Security;
 
 namespace FabricPilot.Modules.Notifications.Tests.Email;
@@ -47,6 +47,15 @@ public class MailKitEmailSenderTests
         server.DataReceived.IsCompleted.ShouldBeFalse();
     }
 
-    private static MailKitEmailSender Sender(int port, SecureSocketOptions security) =>
-        new(new SmtpSettings("127.0.0.1", port, "noreply@example.com", security));
+    private static MailKitEmailSender Sender(int port, SecureSocketOptions security)
+    {
+        var settings = new SmtpSettings
+        {
+            Host = "127.0.0.1",
+            Port = port,
+            SenderAddress = "noreply@example.com",
+            Security = security,
+        };
+        return new MailKitEmailSender(settings);
+    }
 }

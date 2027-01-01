@@ -7,6 +7,7 @@ namespace FabricPilot.Integration.Tests;
 /// Staff, who belong to no tenant, manage any tenant's admins on endpoints that name the tenant in the route, under a
 /// staff-only policy and not AcrossTenants() (the owner's decision on #14, docs/adr).
 /// </summary>
+[Trait("Module", "Identity")]
 public class IdentityTenantAdminsTests(AspireFixture aspire)
 {
     private readonly KeycloakRealm realm = new(aspire);

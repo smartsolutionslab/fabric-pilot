@@ -11,6 +11,7 @@ namespace FabricPilot.Integration.Tests;
 /// published passages, and the draft links each article it used, or says that none answers. The draft is only shown to
 /// staff, who edit it; nothing is sent. The model is the fixture's stand-in, answered by a <see cref="FakeChatClient"/>.
 /// </summary>
+[Trait("Module", "Knowledge")]
 public class KnowledgeSuggestedAnswersTests(AspireFixture aspire)
 {
     private const string Articles = "/knowledge/articles";

@@ -44,13 +44,12 @@ public class ListInvoicesTests
     public async Task The_list_is_sorted_by_the_field_and_direction_asked_for(InvoiceSortField field, SortDirection direction, string[] expected)
     {
         var store = new InMemoryInvoiceStore();
-        store.Saved.AddRange([
-            IssuedInvoices.Issued("A-1", new DateOnly(2026, 2, 1), ("Hosting", 1, 300m)),
-            IssuedInvoices.Issued("B-2", new DateOnly(2026, 3, 1), ("Toner", 1, 100m)),
-            IssuedInvoices.Issued("C-3", new DateOnly(2026, 1, 1), ("Paper", 1, 200m)),
-        ]);
+        store.Saved.Add(IssuedInvoices.Issued("A-1", new DateOnly(2026, 2, 1), ("Hosting", 1, 300m)));
+        store.Saved.Add(IssuedInvoices.Issued("B-2", new DateOnly(2026, 3, 1), ("Toner", 1, 100m)));
+        store.Saved.Add(IssuedInvoices.Issued("C-3", new DateOnly(2026, 1, 1), ("Paper", 1, 200m)));
+        var sorted = new ListInvoices(Page.First, PageSize.Default, new Sorting<InvoiceSortField>(field, direction));
 
-        var result = await new ListInvoicesHandler(store).HandleAsync(new ListInvoices(Page.First, PageSize.Default, new Sorting<InvoiceSortField>(field, direction)), TestContext.Current.CancellationToken);
+        var result = await new ListInvoicesHandler(store).HandleAsync(sorted, TestContext.Current.CancellationToken);
 
         result.Value.Items.Select(item => item.Number).ShouldBe(expected);
     }

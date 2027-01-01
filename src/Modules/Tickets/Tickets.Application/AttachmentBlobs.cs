@@ -1,3 +1,4 @@
+using FabricPilot.BuildingBlocks.Blobs;
 using FabricPilot.Modules.Tickets.Domain.Tickets;
 
 namespace FabricPilot.Modules.Tickets.Application;

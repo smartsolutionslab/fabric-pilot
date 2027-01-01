@@ -525,3 +525,9 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 
 - The project sends no e-mail. Do not add MailKit, MimeKit or another e-mail library to a module; an architecture rule fails the build if MailKit or MimeKit appears.
 - A feature that needs to send e-mail is a project decision (`fabric change --set backend.email=smtp`): escalate it with `needs:decision` instead of starting it in one module.
+
+## E-mail and blob storage (project)
+
+- The pilot sends e-mail and stores ticket attachments with code of its own, older than the packs for them (docs/adr/0056, docs/adr/0057). `fabric.yaml` therefore records `none` for both, and the two generated sections above do not describe what the pilot does; their rules hold all the same: no module references MailKit, MimeKit or the Azure SDK.
+- To send e-mail, take `IEmailSender` (`src/BuildingBlocks/Email`). To keep files, take `IBlobStore` (`src/BuildingBlocks/Blobs`), which stores every name under the current tenant. Only the tickets module has a container; a second module that stores files is a decision: escalate it with `needs:decision`.
+- Moving to the packs (`backend.email: smtp`, `backend.blob-storage: azure-blob`) changes configuration keys, the container and the blob names: a decision and a pull request of its own.

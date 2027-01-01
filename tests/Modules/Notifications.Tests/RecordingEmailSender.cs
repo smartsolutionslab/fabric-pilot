@@ -1,3 +1,4 @@
+using FabricPilot.BuildingBlocks.Email;
 using FabricPilot.Modules.Notifications.Application;
 
 namespace FabricPilot.Modules.Notifications.Tests;

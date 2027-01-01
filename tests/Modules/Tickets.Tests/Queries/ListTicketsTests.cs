@@ -33,11 +33,8 @@ public class ListTicketsTests
     public async Task The_list_is_sorted_as_the_query_asks()
     {
         var store = new InMemoryTicketStore();
-        store.Saved.AddRange(
-        [
-            Raised("Banana", TicketPriority.Low, new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero), 0),
-            Raised("Apple", TicketPriority.Low, new DateTimeOffset(2026, 11, 2, 8, 0, 0, TimeSpan.Zero), 0),
-        ]);
+        store.Saved.Add(Raised("Banana", TicketPriority.Low, new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero), 0));
+        store.Saved.Add(Raised("Apple", TicketPriority.Low, new DateTimeOffset(2026, 11, 2, 8, 0, 0, TimeSpan.Zero), 0));
         var bySubject = new Sorting<TicketSortField>(TicketSortField.Subject, SortDirection.Ascending);
 
         var result = await new ListTicketsHandler(store).HandleAsync(new ListTickets(Page.First, PageSize.Default, bySubject), TestContext.Current.CancellationToken);

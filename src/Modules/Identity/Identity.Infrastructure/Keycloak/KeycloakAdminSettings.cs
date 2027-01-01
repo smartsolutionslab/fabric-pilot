@@ -8,9 +8,17 @@ namespace FabricPilot.Modules.Identity.Infrastructure.Keycloak;
 /// provides them; the secrets are its parameters <c>keycloak-user-admin-secret</c> and
 /// <c>keycloak-staff-reader-secret</c>, never a settings file.
 /// </summary>
-public sealed record KeycloakAdminSettings(Uri BaseAddress, string Realm, KeycloakClientCredentials UserAdmin, KeycloakClientCredentials StaffReader)
+public sealed record KeycloakAdminSettings
 {
     private const string Section = "KeycloakAdmin";
+
+    public required Uri BaseAddress { get; init; }
+
+    public required string Realm { get; init; }
+
+    public required KeycloakClientCredentials UserAdmin { get; init; }
+
+    public required KeycloakClientCredentials StaffReader { get; init; }
 
     /// <summary>The realm's admin API, ending in a slash so relative paths resolve beneath it.</summary>
     public Uri AdminApi => new(BaseAddress, $"admin/realms/{Uri.EscapeDataString(Realm)}/");
@@ -22,11 +30,17 @@ public sealed record KeycloakAdminSettings(Uri BaseAddress, string Realm, Keyclo
         Ensure.That(configuration).IsNotNull();
 
         var baseAddress = Required(configuration, "BaseAddress");
-        return new KeycloakAdminSettings(
-            new Uri(baseAddress.EndsWith('/') ? baseAddress : baseAddress + "/", UriKind.Absolute),
-            Required(configuration, "Realm"),
-            new KeycloakClientCredentials(Required(configuration, "ClientId"), Required(configuration, "ClientSecret")),
-            new KeycloakClientCredentials(Required(configuration, "StaffReaderClientId"), Required(configuration, "StaffReaderClientSecret")));
+        return new KeycloakAdminSettings
+        {
+            BaseAddress = new Uri(baseAddress.EndsWith('/') ? baseAddress : baseAddress + "/", UriKind.Absolute),
+            Realm = Required(configuration, "Realm"),
+            UserAdmin = new KeycloakClientCredentials(
+                Required(configuration, "ClientId"),
+                Required(configuration, "ClientSecret")),
+            StaffReader = new KeycloakClientCredentials(
+                Required(configuration, "StaffReaderClientId"),
+                Required(configuration, "StaffReaderClientSecret")),
+        };
     }
 
     private static string Required(IConfiguration configuration, string key) =>

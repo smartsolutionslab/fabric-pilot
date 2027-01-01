@@ -1,3 +1,4 @@
+using FabricPilot.BuildingBlocks.Blobs;
 using FabricPilot.Modules.Tickets.Application;
 
 namespace FabricPilot.Modules.Tickets.Tests;

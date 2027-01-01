@@ -18,7 +18,9 @@ public class RecordContractTests
     [Fact]
     public async Task A_renewing_contract_is_saved_with_the_day_after_its_last_day_as_its_renewal_date()
     {
-        var result = await Record(new RecordContract("Managed printing", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), Renews: true));
+        var command = new RecordContract("Managed printing", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), Renews: true);
+
+        var result = await Record(command);
 
         result.IsSuccess.ShouldBeTrue();
         var contract = contracts.Saved.ShouldHaveSingleItem();
@@ -33,7 +35,9 @@ public class RecordContractTests
     [Fact]
     public async Task A_contract_that_ends_without_renewing_is_saved_without_a_renewal_date()
     {
-        var result = await Record(new RecordContract("Migration project", new DateOnly(2026, 3, 1), new DateOnly(2026, 8, 31), Renews: false));
+        var command = new RecordContract("Migration project", new DateOnly(2026, 3, 1), new DateOnly(2026, 8, 31), Renews: false);
+
+        var result = await Record(command);
 
         result.IsSuccess.ShouldBeTrue();
         var contract = contracts.Saved.ShouldHaveSingleItem();

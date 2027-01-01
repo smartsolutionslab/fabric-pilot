@@ -1,4 +1,4 @@
-using FabricPilot.Modules.Notifications.Infrastructure.Email;
+using FabricPilot.BuildingBlocks.Email;
 using MailKit.Security;
 using Microsoft.Extensions.Configuration;
 
@@ -13,7 +13,7 @@ public class SmtpSettingsTests
     {
         var settings = SmtpSettings.From(Configuration(connection));
 
-        settings.ShouldBe(new SmtpSettings(host, port, "noreply@example.com", security));
+        settings.ShouldBe(Settings(host, port, security));
     }
 
     [Fact]
@@ -78,6 +78,18 @@ public class SmtpSettingsTests
         text.ShouldContain("portal");
         text.ShouldNotContain("correct-horse");
     }
+
+    private static SmtpSettings Settings(
+        string host,
+        int port,
+        SecureSocketOptions security) =>
+        new()
+        {
+            Host = host,
+            Port = port,
+            SenderAddress = "noreply@example.com",
+            Security = security,
+        };
 
     private static IConfiguration Configuration(string connection, params (string Key, string Value)[] more)
     {

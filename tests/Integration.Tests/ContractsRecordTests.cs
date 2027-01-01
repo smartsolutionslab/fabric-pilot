@@ -8,6 +8,7 @@ namespace FabricPilot.Integration.Tests;
 /// Staff record a contract for a customer tenant: the tenant's own users then list it, another tenant's do not. No
 /// tenant's user records one, whatever their roles, and a tenant the host does not know is not found.
 /// </summary>
+[Trait("Module", "Contracts")]
 public class ContractsRecordTests(AspireFixture aspire)
 {
     private const string Contracts = "/contracts/contracts?page=1&pageSize=100";

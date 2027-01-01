@@ -8,6 +8,7 @@ namespace FabricPilot.Integration.Tests;
 /// Staff list the realm's staff, the users holding the realm role staff, to pick an assignee from:
 /// identity.list-staff requires staff, which staff and staff-b hold and no customer does.
 /// </summary>
+[Trait("Module", "Identity")]
 public class IdentityStaffTests(AspireFixture aspire)
 {
     private const string Staff = "/identity/staff?page=1&pageSize=100";

@@ -18,6 +18,7 @@ namespace FabricPilot.Integration.Tests;
 /// Attachments stored before their blob names carried the tenant, <c>{ticket}/{attachment}</c>, against the AppHost's
 /// database and Azurite: the MigrationRunner's step moves each under its ticket's tenant, so it is still served.
 /// </summary>
+[Trait("Module", "Tickets")]
 public class LegacyAttachmentNamesTests(AspireFixture aspire)
 {
     private static readonly Uri Tickets = new("/tickets/tickets", UriKind.Relative);
@@ -28,7 +29,7 @@ public class LegacyAttachmentNamesTests(AspireFixture aspire)
         var content = Encoding.UTF8.GetBytes("stored before the tenant prefix");
         using var client = await aspire.CreateHostClientAsync("developer");
         var (ticket, attachment) = await RaiseAsync(client, content);
-        var container = (await BlobServiceAsync()).GetBlobContainerClient(AzureBlobStore.Container);
+        var container = (await BlobServiceAsync()).GetBlobContainerClient(AttachmentStorage.Container);
         var legacy = container.GetBlobClient($"{ticket}/{attachment}");
         var current = container.GetBlobClient($"tenant-a/{ticket}/{attachment}");
         await legacy.UploadAsync(BinaryData.FromBytes(content), overwrite: true, TestContext.Current.CancellationToken);
@@ -49,12 +50,13 @@ public class LegacyAttachmentNamesTests(AspireFixture aspire)
     {
         var database = await aspire.App.GetConnectionStringAsync("database", TestContext.Current.CancellationToken)
             ?? throw new InvalidOperationException("The AppHost's database has no connection string.");
+        Dictionary<string, string?> connections = new()
+        {
+            ["ConnectionStrings:database"] = database,
+            ["ConnectionStrings:blobs"] = await BlobsAsync(),
+        };
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(
-            [
-                new("ConnectionStrings:database", database),
-                new("ConnectionStrings:blobs", await BlobsAsync()),
-            ])
+            .AddInMemoryCollection(connections)
             .Build();
         await using var services = new ServiceCollection()
             .AddModuleDbContext(typeof(TicketsDbContext), configuration)

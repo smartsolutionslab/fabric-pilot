@@ -1,3 +1,4 @@
+using FabricPilot.BuildingBlocks.Email;
 using FabricPilot.BuildingBlocks.Tenancy;
 using FabricPilot.Contracts.Tickets;
 using FabricPilot.Modules.Notifications.Domain.Notices;
@@ -52,12 +53,11 @@ public sealed class TicketStatusChangedV1Consumer(INoticeStore notices, IEmailSe
         using var sending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
         try
         {
-            await email.SendAsync(
-                new EmailMessage(
-                    customerEmail,
-                    $"Your ticket \"{subject}\" is now {status}",
-                    $"The status of your ticket \"{subject}\" changed from {previousStatus} to {status}.\n\nSee it in the portal."),
-                sending.Token);
+            var told = new EmailMessage(
+                customerEmail,
+                $"Your ticket \"{subject}\" is now {status}",
+                $"The status of your ticket \"{subject}\" changed from {previousStatus} to {status}.\n\nSee it in the portal.");
+            await email.SendAsync(told, sending.Token);
         }
         catch
         {

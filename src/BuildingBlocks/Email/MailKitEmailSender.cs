@@ -1,15 +1,15 @@
-using FabricPilot.Modules.Notifications.Application;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
 
-namespace FabricPilot.Modules.Notifications.Infrastructure.Email;
+namespace FabricPilot.BuildingBlocks.Email;
 
 /// <summary>
 /// Sends each e-mail over its own SMTP connection, encrypted as <see cref="SmtpSettings"/> says and signed in to with its
-/// credentials when it has them. A server that refuses them fails the send like any other delivery failure. E-mail is
-/// hand-written in this repository until the catalog offers it.
+/// credentials when it has them. A server that refuses them fails the send like any other delivery failure. The
+/// pilot's own code, not the generator's (docs/adr/0056): only this folder names MailKit, a module takes
+/// <see cref="IEmailSender"/>.
 /// </summary>
 public sealed class MailKitEmailSender(SmtpSettings settings) : IEmailSender
 {

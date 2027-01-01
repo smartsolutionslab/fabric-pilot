@@ -8,6 +8,7 @@ namespace FabricPilot.Integration.Tests;
 /// Staff list the contracts every tenant has up for renewal, the soonest first; a tenant's user, whatever their roles,
 /// is refused. The host's clock is the wall clock, so the contracts renew relative to today.
 /// </summary>
+[Trait("Module", "Contracts")]
 public class ContractsRenewalListTests(AspireFixture aspire)
 {
     private const string UpForRenewal = "/contracts/contracts/up-for-renewal?page=1&pageSize=100";

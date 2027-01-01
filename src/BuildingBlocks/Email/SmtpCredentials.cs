@@ -1,4 +1,4 @@
-namespace FabricPilot.Modules.Notifications.Infrastructure.Email;
+namespace FabricPilot.BuildingBlocks.Email;
 
 /// <summary>
 /// The user the host signs in to the SMTP server as. Its text names the user but never shows the password, so logging

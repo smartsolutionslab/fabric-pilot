@@ -1,7 +1,7 @@
 using MailKit.Security;
 using Microsoft.Extensions.Configuration;
 
-namespace FabricPilot.Modules.Notifications.Infrastructure.Email;
+namespace FabricPilot.BuildingBlocks.Email;
 
 /// <summary>
 /// Where e-mail goes, whom it is from, and how it is encrypted: the connection string <c>mail</c>
@@ -11,7 +11,7 @@ namespace FabricPilot.Modules.Notifications.Infrastructure.Email;
 /// requires authentication is signed in to with <c>Notifications:SmtpUserName</c> and <c>Notifications:SmtpPassword</c>,
 /// given together; without them nothing signs in, as with Mailpit.
 /// </summary>
-public sealed record SmtpSettings(string Host, int Port, string SenderAddress, SecureSocketOptions Security, SmtpCredentials? Credentials = null)
+public sealed record SmtpSettings
 {
     private const string MailConnectionName = "mail";
 
@@ -22,6 +22,16 @@ public sealed record SmtpSettings(string Host, int Port, string SenderAddress, S
     private const string UserNameKey = "Notifications:SmtpUserName";
 
     private const string PasswordKey = "Notifications:SmtpPassword";
+
+    public required string Host { get; init; }
+
+    public required int Port { get; init; }
+
+    public required string SenderAddress { get; init; }
+
+    public required SecureSocketOptions Security { get; init; }
+
+    public SmtpCredentials? Credentials { get; init; }
 
     public static SmtpSettings From(IConfiguration configuration)
     {
@@ -39,7 +49,14 @@ public sealed record SmtpSettings(string Host, int Port, string SenderAddress, S
         var security = server.Scheme == "smtps" ? SecureSocketOptions.SslOnConnect
             : configuration.GetValue<bool>(AllowUnencryptedKey) ? SecureSocketOptions.None
             : SecureSocketOptions.StartTls;
-        return new SmtpSettings(server.Host, server.Port, sender, security, SignInFrom(configuration));
+        return new SmtpSettings
+        {
+            Host = server.Host,
+            Port = server.Port,
+            SenderAddress = sender,
+            Security = security,
+            Credentials = SignInFrom(configuration),
+        };
     }
 
     private static SmtpCredentials? SignInFrom(IConfiguration configuration)

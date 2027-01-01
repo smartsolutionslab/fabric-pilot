@@ -238,7 +238,9 @@ public class TicketTests
     [Fact]
     public void An_attachment_whose_file_name_is_too_long_is_refused()
     {
-        var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, [File(new string('n', Attachment.MaximumFileNameLength + 1), 1)]);
+        var file = File(new string('n', Attachment.MaximumFileNameLength + 1), 1);
+
+        var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, [file]);
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Value.ShouldBeOfType<InvalidAttachmentName>();
@@ -247,7 +249,9 @@ public class TicketTests
     [Fact]
     public void An_attachment_without_a_content_type_is_stored_as_octet_stream()
     {
-        var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, [new AttachmentFile(AttachmentId.New(), "notes.txt", " ", 3)]);
+        var file = new AttachmentFile(AttachmentId.New(), "notes.txt", " ", 3);
+
+        var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, [file]);
 
         result.Value.Attachments.ShouldHaveSingleItem().ContentType.ShouldBe("application/octet-stream");
     }

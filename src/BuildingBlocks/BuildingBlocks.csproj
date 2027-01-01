@@ -14,6 +14,10 @@
     <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
     <PackageReference Include="Pgvector" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <!-- The pilot's own e-mail (Email) and blob storage (Blobs); no module names their SDKs (docs/adr/0056, 0057). -->
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="Azure.Storage.Blobs" />
+    <PackageReference Include="Azure.Identity" />
     <ProjectReference Include="../Contracts/Contracts.csproj" />
     <ProjectReference Include="../BuildingBlocks.Domain/BuildingBlocks.Domain.csproj" />
   </ItemGroup>

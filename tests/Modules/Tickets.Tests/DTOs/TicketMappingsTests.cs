@@ -15,13 +15,18 @@ public class TicketMappingsTests
     [Fact]
     public void A_ticket_is_summarised_with_its_subject_priority_time_and_attachment_count()
     {
+        List<AttachmentFile> files =
+        [
+            new(AttachmentId.New(), "a.png", "image/png", 1),
+            new(AttachmentId.New(), "b.log", "text/plain", 1),
+        ];
         var ticket = Ticket.Raise(
             TicketId.New(),
             "Printer offline",
             "It shows error 42.",
             TicketPriority.High,
             Customers.Developer,
-            [new AttachmentFile(AttachmentId.New(), "a.png", "image/png", 1), new AttachmentFile(AttachmentId.New(), "b.log", "text/plain", 1)],
+            files,
             RaisedAt).Value;
 
         var summary = TicketMappings.ToTicketSummaryDtoExpression().Compile()(ticket);

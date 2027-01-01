@@ -7,6 +7,7 @@ namespace FabricPilot.Integration.Tests;
 /// A customer admin manages their own tenant's users through Keycloak, the only store (#14). Each test invents its own
 /// addresses, since the run shares one realm, and reads the result back from Keycloak as its administrator.
 /// </summary>
+[Trait("Module", "Identity")]
 public class IdentityTenantUsersTests(AspireFixture aspire)
 {
     private static readonly Uri Users = new("/identity/users", UriKind.Relative);

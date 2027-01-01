@@ -26,11 +26,12 @@ public class ListTriageTicketsTests
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.TotalCount.ShouldBe(2);
-        result.Value.Items.ShouldBe(
+        List<QueuedTicketDto> expected =
         [
-            new QueuedTicketDto(printer.Id.Value, "tenant-a", "Printer offline", "High", "Open", null, Monday, 0),
-            new QueuedTicketDto(invoice.Id.Value, "tenant-b", "Wrong invoice", "Low", "InProgress", "staff", Monday.AddHours(1), 0),
-        ]);
+            new(printer.Id.Value, "tenant-a", "Printer offline", "High", "Open", null, Monday, 0),
+            new(invoice.Id.Value, "tenant-b", "Wrong invoice", "Low", "InProgress", "staff", Monday.AddHours(1), 0),
+        ];
+        result.Value.Items.ShouldBe(expected);
     }
 
     [Fact]

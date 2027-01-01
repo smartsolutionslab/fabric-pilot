@@ -62,10 +62,11 @@ public class ArticleCommandsTests
         var article = articles.Saved.ShouldHaveSingleItem();
         article.State.ShouldBe(ArticleState.Published);
         article.PublishedAt.ShouldBe(Now.AddHours(1));
-        index.Chunks.ShouldBe(new Dictionary<string, string>
+        Dictionary<string, string> chunks = new()
         {
             [ArticleChunks.Key(article.Id, 0)] = "Resetting a password\n\nOpen the sign-in page.\n\nChoose Forgot password.",
-        });
+        };
+        index.Chunks.ShouldBe(chunks);
         unitOfWork.Published.ShouldHaveSingleItem().ShouldBe(new ArticlePublishedV1(id, "Resetting a password"));
         unitOfWork.Commits.ShouldBe(3);
     }
@@ -125,10 +126,11 @@ public class ArticleCommandsTests
 
         result.IsSuccess.ShouldBeTrue();
         var article = articles.Saved.ShouldHaveSingleItem();
-        index.Chunks.ShouldBe(new Dictionary<string, string>
+        Dictionary<string, string> chunks = new()
         {
             [ArticleChunks.Key(article.Id, 0)] = "Shorter\n\nOne paragraph now.",
-        });
+        };
+        index.Chunks.ShouldBe(chunks);
         unitOfWork.Published.Count.ShouldBe(1);
     }
 
@@ -203,7 +205,8 @@ public class ArticleCommandsTests
         await Publish(id);
         await Edit(id, "Title", "New body");
 
-        locks.Locked.ShouldBe([new ArticleId(id), new ArticleId(id)]);
+        var article = new ArticleId(id);
+        locks.Locked.ShouldBe([article, article]);
         locks.Held.ShouldBe(0);
         index.WritesOutsideTheLock.ShouldBe(0);
     }

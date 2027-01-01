@@ -51,8 +51,10 @@ public class ArticleQueriesTests
         PageSize.TryFrom(2, out var pageSize).ShouldBeTrue();
         Page.TryFrom(2, out var second).ShouldBeTrue();
 
+        var byTitle = new Sorting<ArticleSortField>(ArticleSortField.Title, SortDirection.Ascending);
+
         var result = await new SearchArticlesHandler(articles).HandleAsync(
-            new SearchArticles("text", second, pageSize, new Sorting<ArticleSortField>(ArticleSortField.Title, SortDirection.Ascending)),
+            new SearchArticles("text", second, pageSize, byTitle),
             TestContext.Current.CancellationToken);
 
         result.Value.Items.Select(item => item.Title).ShouldBe(["Charlie"]);

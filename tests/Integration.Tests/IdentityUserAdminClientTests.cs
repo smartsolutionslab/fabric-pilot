@@ -12,6 +12,7 @@ namespace FabricPilot.Integration.Tests;
 /// invitation and the delete), so view-users and query-groups, which the design proposed, are not granted. Every
 /// identity integration test then runs on that one role.
 /// </summary>
+[Trait("Module", "Identity")]
 public class IdentityUserAdminClientTests(AspireFixture aspire)
 {
     private const string Realm = "/admin/realms/fabric-pilot";

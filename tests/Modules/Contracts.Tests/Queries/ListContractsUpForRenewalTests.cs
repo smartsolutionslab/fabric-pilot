@@ -40,7 +40,8 @@ public class ListContractsUpForRenewalTests
     public async Task The_list_shows_one_page()
     {
         var store = new InMemoryContractStore();
-        store.Saved.AddRange([Renewing("Hosting", new DateOnly(2026, 12, 1)), Renewing("Backup", new DateOnly(2026, 12, 2))]);
+        store.Saved.Add(Renewing("Hosting", new DateOnly(2026, 12, 1)));
+        store.Saved.Add(Renewing("Backup", new DateOnly(2026, 12, 2)));
         PageSize.TryFrom(1, out var one).ShouldBeTrue();
         Page.TryFrom(2, out var second).ShouldBeTrue();
 

@@ -19,6 +19,7 @@ public sealed class EvalPassages(EvalExample example) : IArticlePassages
         }
 
         var title = article.Split('\n', 2)[0].Trim();
-        return Task.FromResult<IReadOnlyList<ArticlePassage>>([new ArticlePassage(ArticleId.New(), title, article)]);
+        var passage = new ArticlePassage(ArticleId.New(), title, article);
+        return Task.FromResult<IReadOnlyList<ArticlePassage>>([passage]);
     }
 }

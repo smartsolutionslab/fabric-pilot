@@ -1,8 +1,8 @@
-namespace FabricPilot.Modules.Tickets.Application;
+namespace FabricPilot.BuildingBlocks.Blobs;
 
 /// <summary>
-/// Files kept by name outside the database: Azurite locally, Azure Blob Storage when deployed. Implemented in the
-/// module's Infrastructure project, and the one place a blob storage pack would replace. A name is the current tenant's:
+/// A module's files, kept by name outside the database: Azurite locally, Azure Blob Storage when deployed. The pilot's
+/// own code, not the generator's (docs/adr/0057): only this folder names the Azure SDK, a module takes this. A name is the current tenant's:
 /// the store keeps every file under that tenant, so the same name opens nothing for another, and nothing without one.
 /// </summary>
 public interface IBlobStore

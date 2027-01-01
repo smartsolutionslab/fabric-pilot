@@ -1,3 +1,4 @@
+using FabricPilot.BuildingBlocks.Blobs;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -17,6 +18,7 @@ namespace FabricPilot.Integration.Tests;
 /// The attachments' blob store itself, against the AppHost's Azurite, with the ticket lookup that runs before it in
 /// the host left out: a blob's name opens a file only for the tenant that stored it.
 /// </summary>
+[Trait("Module", "Tickets")]
 public class TicketAttachmentBlobsTests(AspireFixture aspire)
 {
     private static readonly Uri Tickets = new("/tickets/tickets", UriKind.Relative);

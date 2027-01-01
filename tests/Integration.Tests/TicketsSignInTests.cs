@@ -10,6 +10,7 @@ namespace FabricPilot.Integration.Tests;
 /// their own tenant's tickets, and staff (realm role staff, in no tenant) read every tenant's tickets on the one
 /// endpoint mapped across tenants, and nothing on the customers' endpoints.
 /// </summary>
+[Trait("Module", "Tickets")]
 public class TicketsSignInTests(AspireFixture aspire)
 {
     private const string AllTenants = "/tickets/tickets/all-tenants?page=1&pageSize=100";

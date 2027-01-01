@@ -14,6 +14,7 @@ namespace FabricPilot.Integration.Tests;
 /// A ticket's status change, published on the AppHost's broker, reaches its customer: one e-mail at the mail catcher
 /// (Mailpit) however often it is delivered, and one notice that only that customer sees, in their tenant.
 /// </summary>
+[Trait("Module", "Notifications")]
 public class NotificationsTests(AspireFixture aspire)
 {
     private static readonly Uri Notices = new("/notifications/notices?page=1&pageSize=100", UriKind.Relative);

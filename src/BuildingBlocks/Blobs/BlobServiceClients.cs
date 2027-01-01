@@ -1,7 +1,7 @@
 using Azure.Identity;
 using Azure.Storage.Blobs;
 
-namespace FabricPilot.Modules.Tickets.Infrastructure.Storage;
+namespace FabricPilot.BuildingBlocks.Blobs;
 
 public static class BlobServiceClients
 {

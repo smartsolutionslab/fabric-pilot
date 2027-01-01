@@ -2,6 +2,8 @@
 
 **Status:** Accepted. It records what the pilot built by hand for charter feature 4 (#8, PR #44; #66, PR #73; #74, PR #75), as the owner's decision X2 on software-fabric#602 (2026-11-21) asks (#90). A pilot decision, not generated. It informs software-fabric ADR-0019 (`docs/adr/0019-email.md`, `backend.email`).
 
+**Since fabric 0.16.0 (#108):** the interface, the message, the sender and its settings are in `src/BuildingBlocks/Email`, registered by `AddEmail` (`Email/Wiring/EmailRegistration.cs`), because the generated rule `NoEmail` allows no module to reference MailKit. The code, the configuration keys and the consumer's claim are unchanged; the paths below are the ones of #8. `fabric.yaml` records `backend.email: none`, and the generated ADR `docs/adr/fabric/backend-email-none.md` says the project sends no e-mail: this ADR stands instead until the pilot moves to the `smtp` pack (Consequences).
+
 ## Context
 
 When a ticket's status changes, the customer who raised it gets a notice in the portal and an e-mail (charter feature 4, #8). The catalog has no e-mail option, so the charter lists e-mail under "Hand-written here, not generated", as an M5 catalog candidate. The owner decided on #8 (2026-11-12): "E-mail goes out through MailKit behind one interface; locally to the Mailpit the AppHost already runs." Why MailKit rather than another library or a provider's own API is not recorded.

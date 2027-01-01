@@ -37,12 +37,13 @@ public sealed class KeycloakAdminToken(IHttpClientFactory clients, KeycloakAdmin
             }
 
             using var client = clients.CreateClient(ClientName);
-            using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+            Dictionary<string, string> grant = new()
             {
                 ["grant_type"] = "client_credentials",
                 ["client_id"] = credentials.ClientId,
                 ["client_secret"] = credentials.ClientSecret,
-            });
+            };
+            using var form = new FormUrlEncodedContent(grant);
             using var response = await client.PostAsync(settings.TokenEndpoint, form, cancellationToken);
             response.EnsureSuccessStatusCode();
             var answer = await response.Content.ReadFromJsonAsync<TokenAnswer>(cancellationToken)

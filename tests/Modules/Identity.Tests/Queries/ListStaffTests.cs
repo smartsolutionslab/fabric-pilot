@@ -20,10 +20,17 @@ public class ListStaffTests
     [Fact]
     public async Task Staff_list_every_staff_member_with_their_user_name_and_name()
     {
+        List<StaffMemberDto> expected =
+        [
+            new("ada", "Ada", "Lovelace"),
+            new("grace", "Grace", "Hopper"),
+            new("linus", "Linus", "Torvalds"),
+        ];
+
         var result = await Handle(new ListStaff(Page.First, PageSize.Default));
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.Items.ShouldBe([new StaffMemberDto("ada", "Ada", "Lovelace"), new StaffMemberDto("grace", "Grace", "Hopper"), new StaffMemberDto("linus", "Linus", "Torvalds")]);
+        result.Value.Items.ShouldBe(expected);
         result.Value.TotalCount.ShouldBe(3);
     }
 

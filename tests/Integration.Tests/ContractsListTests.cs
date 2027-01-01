@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 namespace FabricPilot.Integration.Tests;
 
 /// <summary>A customer lists their own tenant's contracts, with the renewal date the domain gives each, and never another tenant's.</summary>
+[Trait("Module", "Contracts")]
 public class ContractsListTests(AspireFixture aspire)
 {
     private const string Contracts = "/contracts/contracts?page=1&pageSize=100";

@@ -15,6 +15,7 @@ namespace FabricPilot.Integration.Tests;
 /// One knowledge base, shared by every tenant and written by the operator's staff: staff write, edit and publish
 /// articles; every tenant's users search and read the published ones and never a draft; nobody else writes.
 /// </summary>
+[Trait("Module", "Knowledge")]
 public class KnowledgeArticlesTests(AspireFixture aspire)
 {
     private const string Articles = "/knowledge/articles";

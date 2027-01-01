@@ -2,6 +2,8 @@
 
 **Status:** Accepted. It records what the pilot built by hand for charter feature 2 (#6, PR #24), as the owner's decision X2 on software-fabric#602 (2026-11-21) asks (#90). A pilot decision, not generated. It informs software-fabric ADR-0020 (`docs/adr/0020-blob-storage.md`, `backend.blob-storage`). It describes `main` as it is; #89 (open, branch `agent/89`) changes the blob names so that each starts with its tenant.
 
+**Since fabric 0.16.0 (#108):** the interface, the store and the client are in `src/BuildingBlocks/Blobs`, registered by `AddBlobStorage` with the container's name, which stays the module's (`Tickets.Infrastructure/Storage/AttachmentStorage.cs`), because the generated rule `NoBlobStorage` allows no module to reference the Azure Storage SDK. The container, the blob names and the connection are unchanged; the paths below are the ones of #6. `fabric.yaml` records `backend.blob-storage: none`, and the generated ADR `docs/adr/fabric/backend-blob-storage-none.md` says the project stores no files: this ADR stands instead until the pilot moves to the `azure-blob` pack (Consequences).
+
 ## Context
 
 A customer raises a ticket with a subject, a description, a priority and files (charter feature 2, #6). The charter's "Where it runs" names Blob Storage "for documents and attachments", and the catalog has no option for it, so the charter lists document and blob storage under "Hand-written here, not generated", as an M5 catalog candidate. Issue #6 says "Azurite locally, Azure Blob Storage when deployed"; the owner's decision on #10 (2026-11-12) repeats "Blob storage is Azurite locally". Why Azure Blob Storage rather than another store follows from the charter's Azure deployment; nothing else is recorded.

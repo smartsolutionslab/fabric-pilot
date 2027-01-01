@@ -8,6 +8,7 @@ namespace FabricPilot.Integration.Tests;
 /// and developer-b (customer-user), visitor (no role) and staff do not; identity.manage-tenant-admins requires staff,
 /// which no customer holds.
 /// </summary>
+[Trait("Module", "Identity")]
 public class IdentityAccessTests(AspireFixture aspire)
 {
     private static readonly object Invitation = new { email = "nobody@example.com", firstName = "No", lastName = "Body", role = "customer-user" };

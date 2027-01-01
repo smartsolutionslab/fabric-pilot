@@ -15,6 +15,11 @@ apphost=src/AppHost/AppHost.cs
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+# The AppHost's code without comments, one statement per line, so a call whose arguments are on lines of their own reads
+# as one on a single line does.
+statements="$work/AppHost.cs"
+sed -E 's#^[[:space:]]*//.*##' "$apphost" | tr -s '[:space:]' ' ' | sed -E 's/\( /(/g; s/ \./\./g; s/; ?/;\n/g' > "$statements"
+
 failures=0
 fail() {
   echo "FAIL: $*" >&2
@@ -54,8 +59,8 @@ echo "2. azure.yaml: services $(yq -r '.services | keys | .[]' azure.yaml | tr '
 
 # 3
 secrets="$(jq -r '.resources[] | select(.type == "Microsoft.KeyVault/vaults/secrets") | .name' "$template" | sed -E "s/.*'([^']+)'\)\]$/\1/")"
-declared="$( (grep -oE 'AddParameter\("[a-z0-9-]+"[^;]*secret: true' "$apphost" | grep -oE '^AddParameter\("[a-z0-9-]+"' | cut -d'"' -f2
-  grep -oE 'CreateDefaultPasswordParameter\(builder, "[a-z0-9-]+"' "$apphost" | cut -d'"' -f2) | sort -u)"
+declared="$( (grep -oE 'AddParameter\("[a-z0-9-]+"[^;]*secret: true' "$statements" | grep -oE '^AddParameter\("[a-z0-9-]+"' | cut -d'"' -f2
+  grep -oE 'CreateDefaultPasswordParameter\(builder, "[a-z0-9-]+"' "$statements" | cut -d'"' -f2) | sort -u)"
 [ -n "$declared" ] || fail "$apphost: no secret parameter found; the patterns in this check no longer match it."
 for parameter in $declared; do
   grep -qx -- "$parameter" <<<"$secrets" || fail "The AppHost's secret parameter $parameter is not a Key Vault secret in infra/resources.bicep."
@@ -65,8 +70,9 @@ echo "3. Key Vault: checked the secret parameters $(tr '\n' ' ' <<<"$declared")"
 # 4
 host_env="$(jq -r '.resources[] | select(.type == "Microsoft.App/containerApps" and .name == "host") | .properties.template.containers[0].env' "$template")"
 deployed="$(grep -oE "createObject\('name', '[^']+'" <<<"$host_env" | sed -E "s/.*'([^']+)'$/\1/" | sort -u)"
-expected="$( (grep -oE 'WithEnvironment\("[A-Za-z]+__[A-Za-z_]+"' "$apphost" | cut -d'"' -f2
-  sed -n '/AddProject<Projects.Host>/,/;$/p' "$apphost" | grep -oE 'WithReference\((database|messaging|blobs)\)' | sed -E 's/WithReference\((.*)\)/ConnectionStrings__\1/') | sort -u)"
+expected="$( (grep -oE 'WithEnvironment\("[A-Za-z]+__[A-Za-z_]+"' "$statements" | cut -d'"' -f2
+  grep -F 'AddDotnetProject("host"' "$statements" | grep -oE 'WithReference\((database|messaging|blobs)\)' | sed -E 's/WithReference\((.*)\)/ConnectionStrings__\1/') | sort -u)"
+grep -qx 'ConnectionStrings__database' <<<"$expected" || fail "$apphost: the host's reference to the database not found; the patterns in this check no longer match it."
 for setting in $expected; do
   if [ -n "${not_deployed[$setting]:-}" ]; then
     echo "   $setting: not deployed, ${not_deployed[$setting]}."

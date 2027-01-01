@@ -53,13 +53,14 @@ public sealed partial class KeycloakTenantUserDirectory(HttpClient http, ILogger
             ?? throw new InvalidOperationException($"Keycloak answered user {id.Value} without a body.");
         var groups = await http.GetFromJsonAsync<GroupRepresentation[]>(UserPath(id, "/groups"), cancellationToken) ?? [];
         var roles = await http.GetFromJsonAsync<RoleRepresentation[]>(UserPath(id, "/role-mappings/realm/composite"), cancellationToken) ?? [];
-        return Option<TenantUser>.Some(new TenantUser(
+        var tenantUser = new TenantUser(
             id,
             user.Email ?? user.Username,
             user.FirstName ?? string.Empty,
             user.LastName ?? string.Empty,
             [.. groups.Select(group => group.Path)],
-            [.. roles.Select(role => role.Name)]));
+            [.. roles.Select(role => role.Name)]);
+        return Option<TenantUser>.Some(tenantUser);
     }
 
     public async Task<IReadOnlyList<TenantUserId>> ListMembersAsync(TenantGroup group, CancellationToken cancellationToken)

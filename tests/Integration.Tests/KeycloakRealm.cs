@@ -19,13 +19,14 @@ public sealed class KeycloakRealm(AspireFixture aspire)
     {
         var identity = new HttpClient { BaseAddress = aspire.App.GetEndpoint("keycloak", "http") };
         var password = aspire.App.Services.GetRequiredService<DistributedApplicationModel>().Resources.OfType<ParameterResource>().Single(parameter => parameter.Name == "keycloak-password");
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        Dictionary<string, string> grant = new()
         {
             ["grant_type"] = "password",
             ["client_id"] = "admin-cli",
             ["username"] = "admin",
             ["password"] = await password.GetValueAsync(cancellationToken) ?? string.Empty,
-        });
+        };
+        using var form = new FormUrlEncodedContent(grant);
         using var response = await identity.PostAsync(new Uri("/realms/master/protocol/openid-connect/token", UriKind.Relative), form, cancellationToken);
         response.EnsureSuccessStatusCode();
         var token = await response.Content.ReadFromJsonAsync<Token>(cancellationToken)

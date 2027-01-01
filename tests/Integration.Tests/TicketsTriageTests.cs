@@ -10,6 +10,9 @@ namespace FabricPilot.Integration.Tests;
 /// change its status in the ticket's own tenant, named in the route (<c>ForTenant()</c>). A status change reaches the
 /// customer who raised the ticket, as a notice and an e-mail. No tenant's user triages, whatever their roles.
 /// </summary>
+[Trait("Module", "Tickets")]
+[Trait("Module", "Notifications")]
+[Trait("Module", "Identity")]
 public class TicketsTriageTests(AspireFixture aspire)
 {
     private const string Queue = "/tickets/tickets/all-tenants?page=1&pageSize=100";

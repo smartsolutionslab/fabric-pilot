@@ -21,8 +21,9 @@ public static class InvoicesTable
 
         var connectionString = await aspire.App.GetConnectionStringAsync("database", cancellationToken)
             ?? throw new InvalidOperationException("The AppHost's database has no connection string.");
+        Dictionary<string, string?> connections = new() { ["ConnectionStrings:database"] = connectionString };
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection([new("ConnectionStrings:database", connectionString)])
+            .AddInMemoryCollection(connections)
             .Build();
         await using var services = new ServiceCollection()
             .AddModuleDbContext(typeof(BillingDbContext), configuration)
