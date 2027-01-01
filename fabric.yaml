@@ -69,33 +69,40 @@ modules:
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   contracts:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   billing:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   documents:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   knowledge:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   notifications:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   identity:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
