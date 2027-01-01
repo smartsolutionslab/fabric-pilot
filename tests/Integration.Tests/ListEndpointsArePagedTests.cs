@@ -8,6 +8,7 @@ namespace FabricPilot.Integration.Tests;
 /// one that sorts takes <c>sortBy</c> and <c>sortDirection</c>, named enums (docs/adr). Read from the OpenAPI document
 /// the running host serves: a GET whose success is a JSON array, or a <c>PagedResult</c>, is a list endpoint.
 /// </summary>
+[Trait("Module", "All")]
 public class ListEndpointsArePagedTests(AspireFixture aspire)
 {
     private const string PagedResultSchema = "#/components/schemas/PagedResultOf";
@@ -20,23 +21,24 @@ public class ListEndpointsArePagedTests(AspireFixture aspire)
     public async Task Every_list_endpoint_answers_a_paged_result_and_takes_page_and_page_size()
     {
         using var client = aspire.CreateHostClient();
-        var document = JsonNode.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken))!;
+        var document = JsonNode.Parse(await client.GetStringAsync(
+            new Uri("/openapi/v1.json", UriKind.Relative),
+            TestContext.Current.CancellationToken))!;
 
         List<string> violations = [];
-        foreach (var (path, item) in document["paths"]?.AsObject() ?? [])
+        foreach (var (path, item) in Paths(document))
         {
             var operation = item?["get"];
             var schema = operation?["responses"]?["200"]?["content"]?["application/json"]?["schema"];
-            if (schema is null)
-            {
-                continue;
-            }
+            if (schema is null) continue;
 
             if (IsArray(schema))
             {
                 violations.Add($"GET {path} answers a plain list; a list endpoint answers PagedResult<T>.");
             }
-            else if (IsPagedResult(schema) && !(TakesFromQuery(operation!, "page") && TakesFromQuery(operation!, "pageSize")))
+            else if (IsPagedResult(schema) && !(TakesFromQuery(operation!, "page") && TakesFromQuery(
+                operation!,
+                "pageSize")))
             {
                 violations.Add($"GET {path} answers PagedResult<T> but does not take page and pageSize from the query.");
             }
@@ -49,17 +51,16 @@ public class ListEndpointsArePagedTests(AspireFixture aspire)
     public async Task Every_list_endpoint_that_sorts_takes_sort_by_and_sort_direction_by_name()
     {
         using var client = aspire.CreateHostClient();
-        var document = JsonNode.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken))!;
+        var document = JsonNode.Parse(await client.GetStringAsync(
+            new Uri("/openapi/v1.json", UriKind.Relative),
+            TestContext.Current.CancellationToken))!;
 
         List<string> violations = [];
-        foreach (var (path, item) in document["paths"]?.AsObject() ?? [])
+        foreach (var (path, item) in Paths(document))
         {
             var operation = item?["get"];
             var schema = operation?["responses"]?["200"]?["content"]?["application/json"]?["schema"];
-            if (schema is null || !IsPagedResult(schema))
-            {
-                continue;
-            }
+            if (schema is null || !IsPagedResult(schema)) continue;
 
             var sortParameters = SortParameters.Where(name => TakesFromQuery(operation!, name)).ToList();
             if (sortParameters.Count == 1)
@@ -68,7 +69,9 @@ public class ListEndpointsArePagedTests(AspireFixture aspire)
                 violations.Add($"GET {path} takes {sortParameters[0]} without {missing}; a list endpoint that sorts takes both.");
             }
 
-            foreach (var name in sortParameters.Where(name => !IsNamedEnum(document, QueryParameter(operation!, name)["schema"])))
+            foreach (var name in sortParameters.Where(name => !IsNamedEnum(
+                document,
+                QueryParameter(operation!, name)["schema"])))
             {
                 violations.Add($"GET {path} takes {name} as a number; a sort field or direction is an enum the OpenAPI document names.");
             }
@@ -76,6 +79,14 @@ public class ListEndpointsArePagedTests(AspireFixture aspire)
 
         violations.ShouldBeEmpty(string.Join(Environment.NewLine, violations));
     }
+
+    /// <summary>
+    /// The paths the document describes. A document without <c>paths</c> is not the host's OpenAPI document, and a check
+    /// that read it as one without endpoints would pass having checked nothing.
+    /// </summary>
+    internal static JsonObject Paths(JsonNode document) =>
+        document["paths"] as JsonObject
+            ?? throw new InvalidOperationException("The OpenAPI document has no paths, so no list endpoint was checked.");
 
     private static bool IsArray(JsonNode schema) =>
         schema["type"] switch
@@ -88,11 +99,15 @@ public class ListEndpointsArePagedTests(AspireFixture aspire)
     private static bool IsPagedResult(JsonNode schema) =>
         schema["$ref"]?.GetValue<string>().StartsWith(PagedResultSchema, StringComparison.Ordinal) == true;
 
-    private static bool TakesFromQuery(JsonNode operation, string name) =>
+    private static bool TakesFromQuery(
+        JsonNode operation,
+        string name) =>
         operation["parameters"]?.AsArray().Any(parameter =>
             parameter?["in"]?.GetValue<string>() == "query" && parameter["name"]?.GetValue<string>() == name) == true;
 
-    private static JsonNode QueryParameter(JsonNode operation, string name) =>
+    private static JsonNode QueryParameter(
+        JsonNode operation,
+        string name) =>
         operation["parameters"]!.AsArray().First(parameter =>
             parameter?["in"]?.GetValue<string>() == "query" && parameter["name"]?.GetValue<string>() == name)!;
 
@@ -100,9 +115,13 @@ public class ListEndpointsArePagedTests(AspireFixture aspire)
     /// Whether a schema, or the component it refers to, lists its values by name. An enum the host serializes as a
     /// number is only <c>"type": "integer"</c>; one marked with <c>JsonStringEnumConverter</c> lists its names.
     /// </summary>
-    private static bool IsNamedEnum(JsonNode document, JsonNode? schema)
+    private static bool IsNamedEnum(
+        JsonNode document,
+        JsonNode? schema)
     {
-        if (schema?["$ref"]?.GetValue<string>() is { } reference && reference.StartsWith(ComponentSchemas, StringComparison.Ordinal))
+        if (schema?["$ref"]?.GetValue<string>() is { } reference && reference.StartsWith(
+            ComponentSchemas,
+            StringComparison.Ordinal))
         {
             schema = document["components"]?["schemas"]?[reference[ComponentSchemas.Length..]];
         }

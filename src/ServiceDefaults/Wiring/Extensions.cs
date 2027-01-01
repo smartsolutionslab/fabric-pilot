@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Compliance.Classification;
+using Microsoft.Extensions.Compliance.Redaction;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -7,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
+using FabricPilot.DataClassification;
 
 namespace Microsoft.Extensions.Hosting;
 
@@ -19,75 +22,101 @@ public static class Extensions
     /// <summary>The name Microsoft.Extensions.AI's UseOpenTelemetry gives the model's traces and metrics by default.</summary>
     private const string ModelTelemetry = "Experimental.Microsoft.Extensions.AI";
 
-    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
-        where TBuilder : IHostApplicationBuilder
+    extension(IHostApplicationBuilder builder)
     {
-        builder.ConfigureOpenTelemetry();
-        builder.AddDefaultHealthChecks();
-        builder.Services.TryAddSingleton(TimeProvider.System);
-        builder.Services.AddServiceDiscovery();
-        builder.Services.ConfigureHttpClientDefaults(http =>
+        public IHostApplicationBuilder AddServiceDefaults()
         {
-            http.AddStandardResilienceHandler(IdempotentRetry.RetryIdempotentMethodsOnly);
-            http.AddServiceDiscovery();
-        });
+            builder.ConfigureOpenTelemetry();
+            builder.AddPersonalDataRedaction();
+            builder.AddDefaultHealthChecks();
+            builder.Services.TryAddSingleton(TimeProvider.System);
+            builder.Services.AddServiceDiscovery();
+            builder.Services.ConfigureHttpClientDefaults(http =>
+            {
+                http.AddStandardResilienceHandler(IdempotentRetry.RetryIdempotentMethodsOnly);
+                http.AddServiceDiscovery();
+            });
 
-        return builder;
-    }
-
-    public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder)
-        where TBuilder : IHostApplicationBuilder
-    {
-        builder.Logging.AddOpenTelemetry(logging =>
-        {
-            logging.IncludeFormattedMessage = true;
-            logging.IncludeScopes = true;
-        });
-
-        builder.Services.AddOpenTelemetry()
-            .WithMetrics(metrics => metrics
-                .AddAspNetCoreInstrumentation()
-                .AddHttpClientInstrumentation()
-                .AddRuntimeInstrumentation()
-                .AddMeter(ModelTelemetry))
-            .WithTracing(tracing => tracing
-                .AddSource(builder.Environment.ApplicationName)
-                .AddSource(ModelTelemetry)
-                .AddAspNetCoreInstrumentation(options =>
-                    options.Filter = context =>
-                        !context.Request.Path.StartsWithSegments(HealthEndpointPath)
-                        && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath))
-                .AddHttpClientInstrumentation());
-
-        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
-        {
-            builder.Services.AddOpenTelemetry().UseOtlpExporter();
+            return builder;
         }
 
-        return builder;
-    }
-
-    public static TBuilder AddDefaultHealthChecks<TBuilder>(this TBuilder builder)
-        where TBuilder : IHostApplicationBuilder
-    {
-        builder.Services.AddHealthChecks()
-            .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"]);
-
-        return builder;
-    }
-
-    public static WebApplication MapDefaultEndpoints(this WebApplication app)
-    {
-        Ensure.That(app).IsNotNull();
-
-        // Health endpoints outside Development need a deliberate decision: https://aka.ms/aspire/healthchecks
-        if (app.Environment.IsDevelopment())
+        public IHostApplicationBuilder ConfigureOpenTelemetry()
         {
-            // Probed without a token, by Aspire and by orchestrators, so anonymous where they are mapped.
-            app.MapHealthChecks(HealthEndpointPath).AllowAnonymous();
-            app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions { Predicate = check => check.Tags.Contains("live") }).AllowAnonymous();
+            builder.Logging.AddOpenTelemetry(logging =>
+            {
+                logging.IncludeFormattedMessage = true;
+                logging.IncludeScopes = true;
+            });
+
+            builder.Services.AddOpenTelemetry()
+                .WithMetrics(metrics => metrics
+                    .AddAspNetCoreInstrumentation()
+                    .AddHttpClientInstrumentation()
+                    .AddRuntimeInstrumentation()
+                    .AddMeter(ModelTelemetry))
+                .WithTracing(tracing => tracing
+                    .AddSource(builder.Environment.ApplicationName)
+                    .AddSource(ModelTelemetry)
+                    .AddSource(
+                        "FabricPilot.UseCases")
+                    .AddAspNetCoreInstrumentation(options =>
+                        options.Filter = context =>
+                            !context.Request.Path.StartsWithSegments(HealthEndpointPath)
+                            && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath))
+                    .AddHttpClientInstrumentation());
+
+            if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+            {
+                builder.Services.AddOpenTelemetry().UseOtlpExporter();
+            }
+
+            return builder;
         }
 
-        return app;
+        /// <summary>
+        /// Erases every value classified as personal data (<see cref="PersonalDataAttribute"/>) from every log entry, in
+        /// every environment: a <c>[LoggerMessage]</c> parameter or a <c>[LogProperties]</c> member marked
+        /// <c>[PersonalData]</c> is logged empty.
+        /// </summary>
+        public IHostApplicationBuilder AddPersonalDataRedaction()
+        {
+            builder.Logging.EnableRedaction();
+            builder.Services.AddRedaction(ErasePersonalData);
+
+            return builder;
+        }
+
+        public IHostApplicationBuilder AddDefaultHealthChecks()
+        {
+            builder.Services.AddHealthChecks()
+                .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"]);
+
+            return builder;
+        }
+    }
+
+    // A named method, not a lambda: code coverage, which instruments the host when the integration tests run it
+    // in-process (testcontainers), rewrote the lambda into IL the runtime refused (InvalidProgramException).
+    private static void ErasePersonalData(IRedactionBuilder redaction) =>
+        redaction.SetRedactor<ErasingRedactor>(new DataClassificationSet(DataTaxonomy.PersonalData));
+
+    extension(WebApplication app)
+    {
+        public WebApplication MapDefaultEndpoints()
+        {
+            Ensure.That(app).IsNotNull();
+
+            // Health endpoints outside Development need a deliberate decision: https://aka.ms/aspire/healthchecks
+            if (app.Environment.IsDevelopment())
+            {
+                // Probed without a token, by Aspire and by orchestrators, so anonymous where they are mapped.
+                app.MapHealthChecks(HealthEndpointPath).AllowAnonymous();
+                app.MapHealthChecks(
+                    AlivenessEndpointPath,
+                    new HealthCheckOptions { Predicate = check => check.Tags.Contains("live") }).AllowAnonymous();
+            }
+
+            return app;
+        }
     }
 }

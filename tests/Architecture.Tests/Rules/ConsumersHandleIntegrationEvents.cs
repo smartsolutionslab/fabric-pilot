@@ -6,18 +6,37 @@ public sealed class ConsumersHandleIntegrationEvents : IArchitectureRule
 {
     public string Description => "Every consumer handles integration events and nothing else.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedConsumer.cs",
+        """
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public sealed class PlantedConsumer
+        {
+            public void Handle(string message)
+            {
+            }
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         var consumers = model.ModuleAssemblies
             .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type is { IsClass: true, IsAbstract: false } && type.Name.EndsWith("Consumer", StringComparison.Ordinal));
+            .Where(type => type is { IsClass: true, IsAbstract: false } && type.Name.EndsWith(
+                "Consumer",
+                StringComparison.Ordinal));
 
         foreach (var consumer in consumers)
         {
             foreach (var method in consumer.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-                .Where(method => method.Name.StartsWith("Handle", StringComparison.Ordinal) || method.Name.StartsWith("Consume", StringComparison.Ordinal)))
+                .Where(method => method.Name.StartsWith("Handle", StringComparison.Ordinal) || method.Name.StartsWith(
+                    "Consume",
+                    StringComparison.Ordinal)))
             {
                 var message = method.GetParameters().FirstOrDefault()?.ParameterType;
                 if (message is null || !message.GetInterfaces().Any(contract => contract.FullName == "FabricPilot.Contracts.IIntegrationEvent"))

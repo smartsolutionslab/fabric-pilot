@@ -50,13 +50,17 @@ public class LegacyAttachmentNamesTests(AspireFixture aspire)
         var database = await aspire.App.GetConnectionStringAsync("database", TestContext.Current.CancellationToken)
             ?? throw new InvalidOperationException("The AppHost's database has no connection string.");
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:blobs"] = await BlobsAsync() })
+            .AddInMemoryCollection(
+            [
+                new("ConnectionStrings:database", database),
+                new("ConnectionStrings:blobs", await BlobsAsync()),
+            ])
             .Build();
-        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
-        var options = new DbContextOptionsBuilder<TicketsDbContext>()
-            .UseNpgsql(database, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", TicketsDbContext.Schema))
-            .Options;
-        await using var tickets = new TicketsDbContext(options, services);
+        await using var services = new ServiceCollection()
+            .AddModuleDbContext(typeof(TicketsDbContext), configuration)
+            .BuildServiceProvider();
+        await using var scope = services.CreateAsyncScope();
+        var tickets = scope.ServiceProvider.GetRequiredService<TicketsDbContext>();
 
         await new LegacyAttachmentNames(tickets, configuration).RunAsync(TestContext.Current.CancellationToken);
     }

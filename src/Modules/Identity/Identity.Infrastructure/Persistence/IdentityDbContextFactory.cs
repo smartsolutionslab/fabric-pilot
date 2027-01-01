@@ -12,7 +12,11 @@ public sealed class IdentityDbContextFactory : IDesignTimeDbContextFactory<Ident
         const string connectionString = "Server=localhost";
         const string schema = IdentityDbContext.Schema;
         var options = new DbContextOptionsBuilder<IdentityDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new IdentityDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new IdentityDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

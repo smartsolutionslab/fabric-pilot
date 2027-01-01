@@ -12,7 +12,11 @@ public sealed class KnowledgeDbContextFactory : IDesignTimeDbContextFactory<Know
         const string connectionString = "Server=localhost";
         const string schema = KnowledgeDbContext.Schema;
         var options = new DbContextOptionsBuilder<KnowledgeDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new KnowledgeDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new KnowledgeDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

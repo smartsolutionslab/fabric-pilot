@@ -270,7 +270,7 @@ public class KnowledgeArticlesTests(AspireFixture aspire)
             ?? throw new InvalidOperationException("The AppHost's database has no connection string.");
         await using var dataSource = VectorTables.DataSource(connectionString);
         using var generator = new FakeEmbeddingGenerator(VectorTables.Dimensions);
-        var index = new SharedVectorIndex<KnowledgeDbContext>(dataSource, generator, new OneTenant(tenant));
+        var index = new SharedVectorIndex<KnowledgeDbContext>(() => dataSource, generator, new OneTenant(tenant));
         var passages = await index.SearchAsync(query, 1, TestContext.Current.CancellationToken);
         return [.. passages.Where(passage => passage.Distance < 0.0001)];
     }

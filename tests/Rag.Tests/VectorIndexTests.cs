@@ -19,7 +19,10 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
 
     public async ValueTask InitializeAsync()
     {
-        await VectorTables.CreateAsync(database.ConnectionString, [SampleNotesDbContext.Schema, SampleDraftsDbContext.Schema, SampleShelfDbContext.Schema], TestContext.Current.CancellationToken);
+        await VectorTables.CreateAsync(
+            database.ConnectionString,
+            [SampleNotesDbContext.Schema, SampleDraftsDbContext.Schema, SampleShelfDbContext.Schema],
+            TestContext.Current.CancellationToken);
         dataSource = VectorTables.DataSource(database.ConnectionString);
     }
 
@@ -27,7 +30,7 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     public async Task A_search_returns_the_nearest_records_first_with_their_text()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var notes = new ModuleVectorIndex<SampleNotesDbContext>(DataSource, generator, tenant);
+        var notes = new ModuleVectorIndex<SampleNotesDbContext>(() => DataSource, generator, tenant);
         await notes.IndexAsync("note-3", "team lunch on friday", cancellationToken);
         await notes.IndexAsync("invoice-1", "unpaid invoice for office chairs", cancellationToken);
         await notes.IndexAsync("invoice-2", "paid invoice for office desks", cancellationToken);
@@ -37,14 +40,17 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         passages.Select(passage => passage.Key).ShouldBe(["invoice-1", "invoice-2", "note-3"]);
         passages[0].Text.ShouldBe("unpaid invoice for office chairs");
         passages.Select(passage => passage.Distance).ShouldBeInOrder();
-        (await notes.SearchAsync("unpaid invoice for chairs", 1, cancellationToken)).Select(passage => passage.Key).ShouldBe(["invoice-1"]);
+        (await notes.SearchAsync(
+                    "unpaid invoice for chairs",
+                    1,
+                    cancellationToken)).Select(passage => passage.Key).ShouldBe(["invoice-1"]);
     }
 
     [Fact]
     public async Task Indexing_a_key_again_replaces_its_record_and_removing_it_leaves_none()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var drafts = new ModuleVectorIndex<SampleDraftsDbContext>(DataSource, generator, tenant);
+        var drafts = new ModuleVectorIndex<SampleDraftsDbContext>(() => DataSource, generator, tenant);
         await drafts.IndexAsync("draft-1", "first draft about chairs", cancellationToken);
 
         await drafts.IndexAsync("draft-1", "second draft about desks", cancellationToken);
@@ -63,7 +69,7 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         var cancellationToken = TestContext.Current.CancellationToken;
         var indexOnly = new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString) { Options = "-c enable_seqscan=off" };
         await using var indexed = VectorTables.DataSource(indexOnly.ConnectionString);
-        var shelf = new ModuleVectorIndex<SampleShelfDbContext>(indexed, generator, tenant);
+        var shelf = new ModuleVectorIndex<SampleShelfDbContext>(() => indexed, generator, tenant);
         // Each record shares a word with the next. Records that shared only "book" would all lie at the same distance
         // from one another; HNSW keeps a neighbour of a record only when it lies nearer to the record than to the
         // neighbours already kept, so it would link each record to one other and, at random, leave some unreachable:

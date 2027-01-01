@@ -37,15 +37,33 @@ internal static class RetryProbe
     }
 
     /// <param name="client">Configures the probed client beyond the defaults (an opt-in), or returns it unchanged.</param>
-    public static int Attempts(HttpMethod method, Failure failure, Func<IHttpClientBuilder, IHttpClientBuilder> client)
+    public static int Attempts(
+        HttpMethod method,
+        Failure failure,
+        Func<IHttpClientBuilder, IHttpClientBuilder> client) =>
+        Attempts(method, failure, client, _ => { });
+
+    /// <summary>
+    /// The attempts with what <paramref name="configure"/> adds last to the services: <see cref="ArchitectureModel.Configure"/>,
+    /// the example of a rule's probe.
+    /// </summary>
+    public static int Attempts(
+        HttpMethod method,
+        Failure failure,
+        Func<IHttpClientBuilder, IHttpClientBuilder> client,
+        Action<IServiceCollection> configure)
     {
         lock (OneAtATime)
         {
-            return Probe(method, failure, client);
+            return Probe(method, failure, client, configure);
         }
     }
 
-    private static int Probe(HttpMethod method, Failure failure, Func<IHttpClientBuilder, IHttpClientBuilder> client)
+    private static int Probe(
+        HttpMethod method,
+        Failure failure,
+        Func<IHttpClientBuilder, IHttpClientBuilder> client,
+        Action<IServiceCollection> configure)
     {
         // Qualified: once a rule references the host project, a bare Host names the FabricPilot.Host namespace.
         var builder = Microsoft.Extensions.Hosting.Host.CreateEmptyApplicationBuilder(settings: null);
@@ -61,6 +79,8 @@ internal static class RetryProbe
             options.Retry.Delay = TimeSpan.Zero;
             options.Retry.UseJitter = false;
         });
+
+        configure(builder.Services);
 
         using var provider = builder.Services.BuildServiceProvider();
         using var httpClient = provider.GetRequiredService<IHttpClientFactory>().CreateClient(ClientName);
@@ -86,7 +106,9 @@ internal static class RetryProbe
     {
         public int Attempts { get; private set; }
 
-        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override HttpResponseMessage Send(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
         {
             Attempts++;
             if (failure == Failure.TransportThrows)
@@ -98,7 +120,9 @@ internal static class RetryProbe
             return new HttpResponseMessage(status) { RequestMessage = request };
         }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) =>
             Task.FromResult(Send(request, cancellationToken));
     }
 }

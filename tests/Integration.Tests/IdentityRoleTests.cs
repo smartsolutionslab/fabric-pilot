@@ -3,9 +3,12 @@ using System.Net;
 namespace FabricPilot.Integration.Tests;
 
 /// <summary>The identity module's sample policy identity.manage requires the realm role manager (and the claim department=finance), which developer holds and visitor does not.</summary>
+[Trait("Module", "Identity")]
 public class IdentityRoleTests(AspireFixture aspire)
 {
-    private static readonly Uri ManagePermission = new("/identity/permissions/manage", UriKind.Relative);
+    private static readonly Uri ManagePermission = new(
+        "/identity/permissions/manage",
+        UriKind.Relative);
 
     [Fact]
     public async Task A_user_with_the_manager_role_is_allowed()

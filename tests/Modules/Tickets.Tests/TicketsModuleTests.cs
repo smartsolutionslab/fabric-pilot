@@ -15,6 +15,10 @@ public class TicketsModuleTests
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:database"] = "Host=localhost" })
             .Build();
 
+        // The host adds Wolverine, whose outbox every unit of work takes by constructor; registered here, never started.
+        Wolverine.HostBuilderExtensions.AddWolverine(
+            services,
+            options => Wolverine.EntityFrameworkCore.WolverineEntityCoreExtensions.UseEntityFrameworkCoreTransactions(options));
         // The host provides the dispatcher, which a handler running an agent takes to send the agent's tool calls.
         services.AddDispatcher();
 
@@ -28,7 +32,9 @@ public class TicketsModuleTests
         // The host has the identity module register the staff directory the tickets module checks an assignee against.
         services.AddSingleton(Substitute.For<FabricPilot.Contracts.Identity.IStaffDirectory>());
 
-        new TicketsModule().AddServices(services, configuration);
+        new TicketsModule().AddServices(
+            services,
+            configuration);
         var buildContainer = () => services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }).Dispose();
 
         Should.NotThrow(buildContainer);

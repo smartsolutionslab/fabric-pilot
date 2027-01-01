@@ -10,7 +10,9 @@ namespace FabricPilot.BuildingBlocks.Modules;
 /// </summary>
 public interface IModule
 {
-    void AddServices(IServiceCollection services, IConfiguration configuration);
+    void AddServices(
+        IServiceCollection services,
+        IConfiguration configuration);
 
     void MapEndpoints(IEndpointRouteBuilder endpoints);
 }

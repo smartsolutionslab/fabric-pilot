@@ -13,6 +13,28 @@ public sealed class NoAgentUi : IArchitectureRule
 
     public string Description => "No module references the AG-UI .NET SDK or Agent Framework's AG-UI hosting: this project has no agent panel.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedClient.cs",
+        """
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public static class PlantedClient
+        {
+            public static int Send() => AGUI.Planted.PlantedPackage.Send();
+        }
+        """).With(
+        "src/AGUI.Planted/PlantedPackage.cs",
+        """
+        namespace AGUI.Planted;
+
+        public static class PlantedPackage
+        {
+            public static int Send() => 1;
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

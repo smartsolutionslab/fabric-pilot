@@ -8,12 +8,29 @@ public sealed class NoNullableReturns : IArchitectureRule
 
     public string Description => "No public method in a module's Domain or Application project returns a nullable reference; absence is an Option<T>.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Domain", "Application");
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Domain/PlantedNames.cs",
+        """
+        namespace FabricPilot.Modules.Planted.Domain;
+
+        public static class PlantedNames
+        {
+            public static string? Find() => null;
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         var methods = model.ModuleAssemblies
-            .Where(assembly => assembly.GetName().Name!.EndsWith(".Domain", StringComparison.Ordinal) || assembly.GetName().Name!.EndsWith(".Application", StringComparison.Ordinal))
+            .Where(assembly => assembly.GetName().Name!.EndsWith(
+                ".Domain",
+                StringComparison.Ordinal) || assembly.GetName().Name!.EndsWith(
+                ".Application",
+                StringComparison.Ordinal))
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type.IsPublic && !type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute)))
             .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)

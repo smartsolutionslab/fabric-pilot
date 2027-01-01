@@ -23,7 +23,7 @@ public sealed class InvoiceEndpoints : IEndpoint
             .RequireAuthorization(BillingPolicyNames.ReadInvoices);
         invoices.MapGet("/{invoiceId:guid}/pdf", async (Guid invoiceId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             (await dispatcher.QueryAsync(new DownloadInvoicePdf(invoiceId), cancellationToken))
-                .ToHttpResult(pdf => TypedResults.File(pdf.Content, "application/pdf", pdf.FileName)))
+                .ToHttpAnswer(pdf => TypedResults.File(pdf.Content, "application/pdf", pdf.FileName)))
             .Produces<Stream>(StatusCodes.Status200OK, "application/pdf")
             .RequireAuthorization(BillingPolicyNames.ReadInvoices);
     }

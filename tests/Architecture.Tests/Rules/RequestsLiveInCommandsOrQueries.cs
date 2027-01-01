@@ -4,6 +4,18 @@ public sealed class RequestsLiveInCommandsOrQueries : IArchitectureRule
 {
     public string Description => "Commands live in a Commands namespace and queries in a Queries namespace.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/CreatePlanted.cs",
+        """
+        using FabricPilot.BuildingBlocks.Messaging;
+
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public sealed record CreatePlanted : ICommand<int>;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

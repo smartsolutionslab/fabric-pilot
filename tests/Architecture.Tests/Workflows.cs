@@ -1,0 +1,108 @@
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
+
+namespace FabricPilot.Architecture.Tests;
+
+/// <summary>
+/// The workflows in <c>.github/workflows</c>, read as YAML, for the rules that check what a workflow does rather than how
+/// it is spelled.
+/// </summary>
+public static class Workflows
+{
+    /// <summary>
+    /// The workflow's root mapping, or the reason it has none (missing, not valid YAML, not a mapping), in the project or
+    /// the example the model reads: what a rule with a <see cref="RuleProbe"/> calls.
+    /// </summary>
+    public static (YamlMappingNode? Root, string? Problem) Load(
+        ArchitectureModel model,
+        string name)
+    {
+        Ensure.That(model).IsNotNull();
+
+        return LoadUnder(model.Root, name);
+    }
+
+    /// <summary>The project's own workflow, whatever model a rule runs on.</summary>
+    public static (YamlMappingNode? Root, string? Problem) Load(string name) => LoadUnder(Repository.Root, name);
+
+    /// <summary>The file name of every workflow in <c>.github/workflows</c>, in order, where the model reads.</summary>
+    public static IReadOnlyList<string> Names(ArchitectureModel model)
+    {
+        Ensure.That(model).IsNotNull();
+
+        return NamesUnder(model.Root);
+    }
+
+    /// <summary>The file name of every workflow of the project, in order, whatever model a rule runs on.</summary>
+    public static IReadOnlyList<string> Names() => NamesUnder(Repository.Root);
+
+    /// <summary>The value under <paramref name="key"/> when <paramref name="node"/> is a mapping that has it.</summary>
+    public static YamlNode? Value(
+        YamlNode? node,
+        string key) =>
+        node is YamlMappingNode mapping && mapping.Children.TryGetValue(
+            new YamlScalarNode(key),
+            out var value) ? value : null;
+
+    /// <summary>The scalar under <paramref name="key"/>, or null.</summary>
+    public static string? Scalar(
+        YamlNode? node,
+        string key) => Value(node, key) is YamlScalarNode scalar ? scalar.Value : null;
+
+    /// <summary>Every job, by its id.</summary>
+    public static IEnumerable<(string Id, YamlNode Job)> Jobs(YamlNode workflow) =>
+        Value(workflow, "jobs") is YamlMappingNode jobs
+            ? jobs.Children.Select(job => (job.Key is YamlScalarNode { Value: { } id } ? id : job.Key.ToString(), job.Value))
+            : [];
+
+    /// <summary>A job's steps.</summary>
+    public static IEnumerable<YamlNode> Steps(YamlNode job) =>
+        Value(job, "steps") is YamlSequenceNode steps ? steps.Children : [];
+
+    /// <summary>The entries of a mapping's <c>env</c>, as name and scalar value.</summary>
+    public static IEnumerable<(string Name, string Value)> Env(YamlNode? node) =>
+        Value(node, "env") is YamlMappingNode env
+            ? env.Children
+                .Where(entry => entry.Key is YamlScalarNode { Value: not null })
+                .Select(entry => (((YamlScalarNode)entry.Key).Value!, entry.Value is YamlScalarNode { Value: { } value } ? value : string.Empty))
+            : [];
+
+    private static (YamlMappingNode? Root, string? Problem) LoadUnder(
+        string root,
+        string name)
+    {
+        var path = Path.Combine(root, ".github", "workflows", name);
+        if (!File.Exists(path)) return (null, $".github/workflows/{name} is missing.");
+
+        var stream = new YamlStream();
+        try
+        {
+            using var reader = new StreamReader(path);
+            stream.Load(reader);
+        }
+        catch (YamlException exception)
+        {
+            return (null, $".github/workflows/{name}:{exception.Start.Line}: is not valid YAML: {exception.Message}");
+        }
+
+        if (stream.Documents.Count != 1 || stream.Documents[0].RootNode is not YamlMappingNode workflow)
+        {
+            return (null, $".github/workflows/{name} is not one YAML mapping.");
+        }
+
+        return (workflow, null);
+    }
+
+    private static IReadOnlyList<string> NamesUnder(string root)
+    {
+        var directory = Path.Combine(root, ".github", "workflows");
+        return Directory.Exists(directory)
+            ? [.. Directory.EnumerateFiles(directory)
+                .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(
+                    ".yaml",
+                    StringComparison.Ordinal))
+                .Select(path => Path.GetFileName(path))
+                .Order(StringComparer.Ordinal)]
+            : [];
+    }
+}

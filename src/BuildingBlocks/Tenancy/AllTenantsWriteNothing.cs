@@ -11,7 +11,10 @@ namespace FabricPilot.BuildingBlocks.Tenancy;
 /// </summary>
 public sealed class AllTenantsWriteNothing(ModuleDbContext context) : DbCommandInterceptor
 {
-    public override InterceptionResult<int> NonQueryExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<int> result)
+    public override InterceptionResult<int> NonQueryExecuting(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<int> result)
     {
         RefuseAcrossTenants();
         return base.NonQueryExecuting(command, eventData, result);

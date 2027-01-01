@@ -1,0 +1,119 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+using FabricPilot.BuildingBlocks.Modules;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+
+namespace FabricPilot.Architecture.Tests;
+
+/// <summary>
+/// The hosts the rules read: each with every endpoint mapped but nothing started, so no hosted service runs and the
+/// configuration Aspire would provide only has to be present, never reachable. A host is built once per entry point
+/// and environment for the whole run, however many rules read it; the settings come from the packs that own them.
+/// </summary>
+public static class MappedHosts
+{
+    private static readonly ConcurrentDictionary<(Type EntryPoint, string Environment), Lazy<IServiceProvider>> Built =
+        new();
+
+    /// <summary>
+    /// The services of the host whose entry point is <paramref name="entryPoint"/> (its <c>Program</c>), in
+    /// <paramref name="environment"/>, built on the first call and shared by every later one.
+    /// </summary>
+    public static IServiceProvider Of(
+        Type entryPoint,
+        string environment) =>
+        Built.GetOrAdd(
+            (entryPoint, environment),
+            key => new Lazy<IServiceProvider>(() => Build(key.EntryPoint, key.Environment))).Value;
+
+    /// <summary>
+    /// The environment and the settings every host a rule builds needs: connection strings and authorities that are
+    /// present, never reached. A rule that builds a host of its own (one that serves requests) configures it here too.
+    /// </summary>
+    public static void Configure(
+        IWebHostBuilder builder,
+        string environment)
+    {
+        Ensure.That(builder).IsNotNull();
+
+        builder.UseEnvironment(environment);
+        builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
+        builder.UseSetting("ConnectionStrings:messaging", "amqp://localhost");
+        builder.UseSetting("Authentication:Authority", "https://localhost/realms/unused");
+    }
+
+    /// <summary>
+    /// The scope of a rule that reads the endpoints of the hosts (<c>Program</c> each): a host always maps some of its own,
+    /// so what has to be there is an endpoint of every module that declares one (<c>IEndpoint</c>), in Development or in
+    /// Production, the environments the rules read.
+    /// </summary>
+    public static RuleScope EndpointsOf(
+        ArchitectureModel model,
+        params IReadOnlyList<Type> entryPoints)
+    {
+        Ensure.That(model).IsNotNull();
+
+        // A host may not even start without one of its modules' projects, so what is missing there is said first.
+        var modules = RuleScope.OfModules(model);
+        if (modules.Problem is not null) return modules;
+
+        string[] environments = [Environments.Development, Environments.Production];
+        var mapped = environments
+            .SelectMany(environment => entryPoints.Select(entryPoint => Of(entryPoint, environment)))
+            .SelectMany(services => services.GetRequiredService<EndpointDataSource>().Endpoints)
+            .Select(endpoint => MappedBy(endpoint)?.GetName().Name)
+            .ToHashSet(StringComparer.Ordinal);
+        return RuleScope.Without(Repository.Modules
+            .Where(module => model.AssembliesOf(module).SelectMany(assembly => assembly.GetTypes()).Any(IsEndpoint))
+            .Where(module => !model.AssembliesOf(module).Any(assembly => mapped.Contains(assembly.GetName().Name)))
+            .Select(module => $"src/Modules/{module}: none of its endpoints is in a host's endpoint table, neither in Development nor in Production; "
+                + "one mapped only under a condition counts as missing, so map it always and answer 404 while its condition does not hold"));
+    }
+
+    /// <summary>
+    /// The assembly that maps <paramref name="endpoint"/>: the module's whose route group it is in, whatever its handler
+    /// is, or its handler's for an endpoint outside every group. Null where neither says.
+    /// </summary>
+    public static Assembly? MappedBy(Endpoint endpoint)
+    {
+        Ensure.That(endpoint).IsNotNull();
+
+        return endpoint.Metadata.GetMetadata<MappedByModule>()?.Api
+            ?? (endpoint.Metadata.GetMetadata<MethodInfo>() ?? endpoint.RequestDelegate?.Method)?.DeclaringType?.Assembly;
+    }
+
+    private static bool IsEndpoint(Type type) =>
+        type is { IsClass: true, IsAbstract: false } && type.GetInterfaces().Any(contract => contract.Name == "IEndpoint");
+
+    private static IServiceProvider Build(
+        Type entryPoint,
+        string environment)
+    {
+        var host = (IMappedHost)Activator.CreateInstance(
+            typeof(MappedHost<>).MakeGenericType(entryPoint),
+            environment)!;
+        return host.Services;
+    }
+
+    private interface IMappedHost
+    {
+        IServiceProvider Services { get; }
+    }
+
+    /// <summary>The host, configured by <see cref="Configure"/>, with every hosted service taken out.</summary>
+    private sealed class MappedHost<TEntryPoint>(string environment) : WebApplicationFactory<TEntryPoint>, IMappedHost
+        where TEntryPoint : class
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            Configure(builder, environment);
+            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
+        }
+    }
+}

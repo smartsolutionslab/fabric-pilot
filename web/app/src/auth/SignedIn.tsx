@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { hasAuthParams, useAuth } from 'react-oidc-context';
+import { signInAgainThrough } from './reauthorize';
 
 /**
  * Renders its children for a signed-in user and sends everyone else to the identity provider. Who is signed in, and
@@ -7,8 +8,12 @@ import { hasAuthParams, useAuth } from 'react-oidc-context';
  */
 export function SignedIn({ children }: { children: ReactNode }) {
   const auth = useAuth();
+  // When the host refuses a token no renewal cures, the API client asks for a sign-in (src/auth/reauthorize.ts): it
+  // starts here like the first, once, never while signing out, and a redirect that fails is shown.
+  const [refused, setRefused] = useState(false);
+  useEffect(() => signInAgainThrough(() => setRefused(true)), []);
   const mustSignIn =
-    !auth.isAuthenticated && !auth.isLoading && !auth.activeNavigator && !auth.error && !hasAuthParams();
+    (!auth.isAuthenticated || refused) && !auth.isLoading && !auth.activeNavigator && !auth.error && !hasAuthParams();
 
   useEffect(() => {
     if (mustSignIn) {

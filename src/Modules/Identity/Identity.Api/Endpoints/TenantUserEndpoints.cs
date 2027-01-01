@@ -31,15 +31,15 @@ public sealed class TenantUserEndpoints : IEndpoint
             var (email, firstName, lastName, role) = request;
             var inviteTenantUser = new InviteTenantUser(email, firstName, lastName, role, Caller.Of(user));
             return (await dispatcher.SendAsync(inviteTenantUser, cancellationToken))
-                .ToHttpResult(id => TypedResults.Created($"/identity/users/{id}", id));
+                .ToHttpAnswer(id => TypedResults.Created($"/identity/users/{id}", id));
         });
 
         users.MapPut("/{userId:guid}/role", async (Guid userId, RoleRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             (await dispatcher.SendAsync(new ChangeTenantUserRole(userId, request.Role, Caller.Of(user)), cancellationToken))
-                .ToHttpResult(_ => TypedResults.NoContent()));
+                .ToHttpAnswer(_ => TypedResults.NoContent()));
 
         users.MapPut("/{userId:guid}/invitation", async (Guid userId, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             (await dispatcher.SendAsync(new ResendInvitation(userId, Caller.Of(user)), cancellationToken))
-                .ToHttpResult(_ => TypedResults.NoContent()));
+                .ToHttpAnswer(_ => TypedResults.NoContent()));
     }
 }

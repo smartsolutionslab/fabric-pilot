@@ -1,10 +1,7 @@
 using System.Reflection;
 using FabricPilot.BuildingBlocks.Agents;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace FabricPilot.Architecture.Tests.Rules;
@@ -19,6 +16,31 @@ public sealed class EveryAgentToolRequestHasAnEndpoint : IArchitectureRule
 {
     public string Description => "Every command or query a module makes an agent's tool of is sent by an endpoint marked .Sends<TRequest>(), whose authorization the tool then requires.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedAgent.cs",
+        """
+        using FabricPilot.BuildingBlocks.Agents;
+        using FabricPilot.BuildingBlocks.Messaging;
+        using Microsoft.Extensions.AI;
+
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public static class PlantedAgent
+        {
+            public static AITool Tool(IDispatcher dispatcher) => DispatcherTool.For<PlantedQuery>(dispatcher, "planted");
+        }
+        """).With(
+        "src/Modules/Planted/Planted.Application/PlantedQuery.cs",
+        """
+        using FabricPilot.BuildingBlocks.Messaging;
+
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public sealed record PlantedQuery : IQuery<string>;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -28,39 +50,22 @@ public sealed class EveryAgentToolRequestHasAnEndpoint : IArchitectureRule
             .SelectMany(type => type.GetMethods(EveryAgentToolRequestIsValid.Declared).Cast<MethodBase>().Concat(type.GetConstructors(EveryAgentToolRequestIsValid.Declared)))
             .SelectMany(EveryAgentToolRequestIsValid.ToolRequests)
             .ToHashSet();
-        if (requests.Count == 0)
-        {
-            return [];
-        }
+        if (requests.Count == 0) return [];
 
-        var sent = Sent(Environments.Development).Concat(Sent(Environments.Production)).ToHashSet();
+        var sent = Sent(model, Environments.Development).Concat(Sent(model, Environments.Production)).ToHashSet();
         return [.. requests
             .Where(request => !sent.Contains(request))
             .Select(request => $"{request.FullName} is an agent's tool, but no endpoint sends it: mark the endpoint that sends it with .Sends<{request.Name}>(), whose authorization the tool then requires of its caller.")
             .Order(StringComparer.Ordinal)];
     }
 
-    private static List<Type> Sent(string environment)
+    private static List<Type> Sent(
+        ArchitectureModel model,
+        string environment)
     {
-        using var host = new MappedHost(environment);
-        return [.. host.Services.GetRequiredService<EndpointDataSource>().Endpoints
+        var services = model.HostsOf([typeof(Program)], environment).Single();
+        return [.. services.GetRequiredService<EndpointDataSource>().Endpoints
             .SelectMany(endpoint => endpoint.Metadata.GetOrderedMetadata<SendsRequest>())
             .Select(sends => sends.Request)];
-    }
-
-    /// <summary>
-    /// The host with every endpoint mapped but nothing started: no hosted service runs, so the configuration Aspire
-    /// would provide only has to be present, never reachable.
-    /// </summary>
-    private sealed class MappedHost(string environment) : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment(environment);
-            builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", "amqp://localhost");
-            builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
-        }
     }
 }

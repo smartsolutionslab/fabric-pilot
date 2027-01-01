@@ -16,20 +16,28 @@ public sealed class GlobalJsonSelectsTheTestingPlatform : IArchitectureRule
 
     public string Description => "global.json's test.runner is Microsoft.Testing.Platform, which dotnet test --project needs.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.Of("global.json", Directory.EnumerateFiles(model.Root, "global.json"));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "global.json",
+        """
+        { "test": { "runner": "Planted" } }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var path = Path.Combine(RepositoryRoot(), "global.json");
-        if (!File.Exists(path))
-        {
-            return [$"global.json is missing; it pins the SDK and sets test.runner to {Runner}."];
-        }
+        var path = Path.Combine(model.Root, "global.json");
+        if (!File.Exists(path)) return [$"global.json is missing; it pins the SDK and sets test.runner to {Runner}."];
 
         JsonElement root;
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            using var document = JsonDocument.Parse(
+                File.ReadAllText(path),
+                new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             root = document.RootElement.Clone();
         }
         catch (JsonException exception)
@@ -51,17 +59,5 @@ public sealed class GlobalJsonSelectsTheTestingPlatform : IArchitectureRule
         }
 
         return [];
-    }
-
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
     }
 }

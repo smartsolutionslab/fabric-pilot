@@ -19,7 +19,7 @@ namespace FabricPilot.BuildingBlocks.Rag;
 /// </summary>
 /// <typeparam name="TContext">The module's DbContext, whose <c>Schema</c> holds the table.</typeparam>
 public sealed class ModuleVectorIndex<TContext>(
-    [FromKeyedServices(VectorTables.DataSourceKey)] NpgsqlDataSource dataSource,
+    [FromKeyedServices(VectorTables.DataSourceKey)] Func<NpgsqlDataSource> dataSource,
     IEmbeddingGenerator<string, Embedding<float>> generator,
     ITenantContext tenants)
     where TContext : ModuleDbContext
@@ -32,14 +32,17 @@ public sealed class ModuleVectorIndex<TContext>(
     private static readonly string Table = VectorTables.Table(VectorTables.SchemaOf(typeof(TContext)));
 
     /// <summary>Embeds the text and stores it under the key, replacing what the key held before.</summary>
-    public async Task IndexAsync(string key, string text, CancellationToken cancellationToken)
+    public async Task IndexAsync(
+        string key,
+        string text,
+        CancellationToken cancellationToken)
     {
         Ensure.That(key).IsNotNullOrWhiteSpace();
         Ensure.That(text).IsNotNullOrWhiteSpace();
 
         var tenant = tenants.TenantId ?? throw new InvalidOperationException($"Cannot index '{key}' without a tenant.");
         var embedding = await EmbedAsync(text, cancellationToken);
-        await using var command = dataSource.CreateCommand(
+        await using var command = dataSource().CreateCommand(
             $"INSERT INTO {Table} (tenant_id, key, content, embedding) VALUES ($1, $2, $3, $4) " +
             "ON CONFLICT (tenant_id, key) DO UPDATE SET content = excluded.content, embedding = excluded.embedding");
         command.Parameters.Add(new NpgsqlParameter { Value = tenant });
@@ -50,16 +53,15 @@ public sealed class ModuleVectorIndex<TContext>(
     }
 
     /// <summary>Removes the record stored under the key, if there is one.</summary>
-    public async Task RemoveAsync(string key, CancellationToken cancellationToken)
+    public async Task RemoveAsync(
+        string key,
+        CancellationToken cancellationToken)
     {
         Ensure.That(key).IsNotNullOrWhiteSpace();
 
-        if (tenants.TenantId is not { } tenant)
-        {
-            return;
-        }
+        if (tenants.TenantId is not { } tenant) return;
 
-        await using var command = dataSource.CreateCommand($"DELETE FROM {Table} WHERE tenant_id = $1 AND key = $2");
+        await using var command = dataSource().CreateCommand($"DELETE FROM {Table} WHERE tenant_id = $1 AND key = $2");
         command.Parameters.Add(new NpgsqlParameter { Value = tenant });
         command.Parameters.Add(new NpgsqlParameter { Value = key });
         await command.ExecuteNonQueryAsync(cancellationToken);
@@ -69,29 +71,36 @@ public sealed class ModuleVectorIndex<TContext>(
     /// The <paramref name="count"/> records nearest to the query, nearest first. Their text is untrusted: whoever wrote
     /// a record wrote it, so it reaches a model as data in a delimited user message, never as instructions.
     /// </summary>
-    public async Task<IReadOnlyList<RetrievedPassage>> SearchAsync(string query, int count, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RetrievedPassage>> SearchAsync(
+        string query,
+        int count,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNullOrWhiteSpace();
 
-        if (tenants.TenantId is not { } tenant)
-        {
-            return [];
-        }
+        if (tenants.TenantId is not { } tenant) return [];
 
         var embedding = await EmbedAsync(query, cancellationToken);
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var connection = await dataSource().OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         // An HNSW scan stops after hnsw.ef_search candidates (40 by default), so a wider search would come back short:
         // widen it to the count, and let the scan go on in order (pgvector's iterative scan) when that is not enough.
-        await using (var breadth = new NpgsqlCommand("SELECT set_config('hnsw.ef_search', $1, true), set_config('hnsw.iterative_scan', 'strict_order', true)", connection, transaction))
+        await using (var breadth = new NpgsqlCommand(
+            "SELECT set_config('hnsw.ef_search', $1, true), set_config('hnsw.iterative_scan', 'strict_order', true)",
+            connection,
+            transaction))
         {
-            breadth.Parameters.Add(new NpgsqlParameter { Value = Math.Clamp(count, MinimumBreadth, MaximumBreadth).ToString(CultureInfo.InvariantCulture) });
+            var clamped = Math.Clamp(count, MinimumBreadth, MaximumBreadth).ToString(CultureInfo.InvariantCulture);
+            breadth.Parameters.Add(new NpgsqlParameter { Value = clamped });
             await breadth.ExecuteNonQueryAsync(cancellationToken);
         }
 
         List<RetrievedPassage> passages = [];
-        await using (var search = new NpgsqlCommand($"SELECT key, content, embedding <=> $1 FROM {Table} WHERE tenant_id = $3 ORDER BY embedding <=> $1 LIMIT $2", connection, transaction))
+        await using (var search = new NpgsqlCommand(
+            $"SELECT key, content, embedding <=> $1 FROM {Table} WHERE tenant_id = $3 ORDER BY embedding <=> $1 LIMIT $2",
+            connection,
+            transaction))
         {
             search.Parameters.Add(new NpgsqlParameter { Value = embedding });
             search.Parameters.Add(new NpgsqlParameter { Value = count });
@@ -128,6 +137,8 @@ public sealed class ModuleVectorIndex<TContext>(
         return passages;
     }
 
-    private async Task<Vector> EmbedAsync(string text, CancellationToken cancellationToken) =>
+    private async Task<Vector> EmbedAsync(
+        string text,
+        CancellationToken cancellationToken) =>
         new(await generator.GenerateVectorAsync(text, cancellationToken: cancellationToken));
 }

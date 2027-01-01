@@ -3,7 +3,7 @@ using Aspire.Hosting.Testing;
 using FabricPilot.BuildingBlocks.Tenancy;
 using FabricPilot.Modules.Billing.Domain.Invoices;
 using FabricPilot.Modules.Billing.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FabricPilot.Integration.Tests;
@@ -21,14 +21,16 @@ public static class InvoicesTable
 
         var connectionString = await aspire.App.GetConnectionStringAsync("database", cancellationToken)
             ?? throw new InvalidOperationException("The AppHost's database has no connection string.");
-        await using var services = new ServiceCollection().AddLogging().AddTenancy().BuildServiceProvider();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection([new("ConnectionStrings:database", connectionString)])
+            .Build();
+        await using var services = new ServiceCollection()
+            .AddModuleDbContext(typeof(BillingDbContext), configuration)
+            .BuildServiceProvider();
         await using var scope = services.CreateAsyncScope();
-        var options = new DbContextOptionsBuilder<BillingDbContext>()
-            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", BillingDbContext.Schema))
-            .Options;
 
         using var tenant = TenantScope.Begin(tenantId);
-        await using var context = new BillingDbContext(options, scope.ServiceProvider);
+        var context = scope.ServiceProvider.GetRequiredService<BillingDbContext>();
         context.AddRange(invoices);
         await context.SaveChangesAsync(cancellationToken);
     }

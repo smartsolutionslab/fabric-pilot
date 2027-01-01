@@ -12,7 +12,11 @@ public sealed class DocumentsDbContextFactory : IDesignTimeDbContextFactory<Docu
         const string connectionString = "Server=localhost";
         const string schema = DocumentsDbContext.Schema;
         var options = new DbContextOptionsBuilder<DocumentsDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new DocumentsDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new DocumentsDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

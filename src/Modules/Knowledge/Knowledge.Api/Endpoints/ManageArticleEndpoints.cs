@@ -33,7 +33,7 @@ public sealed class ManageArticleEndpoints : IEndpoint
             .RequireAuthorization(KnowledgePolicyNames.WriteSharedRecords)
             .WritesSharedRecords();
         articles.MapPost("/{articleId:guid}/publish", async (Guid articleId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                (await dispatcher.SendAsync(new PublishArticle(articleId), cancellationToken)).ToHttpResult(_ => TypedResults.NoContent()))
+                (await dispatcher.SendAsync(new PublishArticle(articleId), cancellationToken)).ToHttpAnswer(_ => TypedResults.NoContent()))
             .RequireAuthorization(KnowledgePolicyNames.WriteSharedRecords)
             .WritesSharedRecords();
 
@@ -50,7 +50,7 @@ public sealed class ManageArticleEndpoints : IEndpoint
         Ensure.That(content).IsNotNull();
 
         var result = await dispatcher.SendAsync(new WriteArticle(content.Title, content.Body), cancellationToken);
-        return result.ToHttpResult(id => TypedResults.Created($"/knowledge/articles/manage/{id}", id));
+        return result.ToHttpAnswer(id => TypedResults.Created($"/knowledge/articles/manage/{id}", id));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> EditAsync(Guid articleId, ArticleContent content, IDispatcher dispatcher, CancellationToken cancellationToken)
@@ -58,7 +58,7 @@ public sealed class ManageArticleEndpoints : IEndpoint
         Ensure.That(content).IsNotNull();
 
         var result = await dispatcher.SendAsync(new EditArticle(articleId, content.Title, content.Body), cancellationToken);
-        return result.ToHttpResult(_ => TypedResults.NoContent());
+        return result.ToHttpAnswer(_ => TypedResults.NoContent());
     }
 
     /// <summary>Every article, drafts included; the latest change first unless the caller names a field.</summary>

@@ -15,16 +15,27 @@ public sealed class GuardBanReachesEveryProject : IArchitectureRule
 {
     private const string BanList = "build/guards/BannedSymbols.txt";
 
+    /// <summary>The MSBuild project that reads every project's AdditionalFiles items in one process.</summary>
+    private const string Reader = "build/guards/AdditionalFiles.proj";
+
+    private const string ReaderTarget = "AdditionalFilesOfEveryProject";
+
     /// <summary>The one project the ban leaves out: it composes processes and references no kernel.</summary>
     private const string Exempt = "AppHost";
 
     public string Description => $"Every project but the {Exempt} reads {BanList}, so the BCL guards do not compile there (RS0030).";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.Of("the project files", Projects(model.Root));
+
+    public RuleProbe Probe => RuleProbe
+        .Planting("src/Planted/Planted.csproj", "<Project />")
+        .With(BanList, "T:Planted;named here, read nowhere");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var root = RepositoryRoot();
+        var root = model.Root;
         var configuration = typeof(GuardBanReachesEveryProject).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration
             ?? throw new InvalidOperationException("The architecture tests carry no AssemblyConfiguration to evaluate projects in.");
         var banList = Path.GetFullPath(Path.Combine(root, BanList));
@@ -33,7 +44,11 @@ public sealed class GuardBanReachesEveryProject : IArchitectureRule
             return [$"{BanList} does not exist; the analyzer reads a ban list only under the name BannedSymbols.txt."];
         }
 
-        return [.. Projects(root)
+        List<string> projects = [.. Projects(root)];
+        var confirmed = ProjectsReading(root, projects, configuration, banList);
+
+        return [.. projects
+            .Where(project => !confirmed.Contains(project))
             .AsParallel()
             .AsOrdered()
             .SelectMany(project => ProjectViolations(root, project, configuration, banList))];
@@ -48,39 +63,73 @@ public sealed class GuardBanReachesEveryProject : IArchitectureRule
             .Where(path => Path.GetFileNameWithoutExtension(path) != Exempt)
             .Order(StringComparer.Ordinal);
 
-    private static IEnumerable<string> ProjectViolations(string root, string project, string configuration, string banList)
+    /// <summary>
+    /// The projects one MSBuild process finds reading the ban list, which saves a process for each. It only ever
+    /// confirms: a project it does not name, or all of them when it fails, is evaluated by itself and judged on that.
+    /// </summary>
+    private static HashSet<string> ProjectsReading(
+        string root,
+        IReadOnlyList<string> projects,
+        string configuration,
+        string banList)
+    {
+        var reader = Path.GetFullPath(Path.Combine(root, Reader));
+        if (!File.Exists(reader)) return [];
+
+        var (exitCode, output) = MSBuild(
+            [reader, $"-property:Configuration={configuration}", $"-getTargetResult:{ReaderTarget}", "-nologo"],
+            string.Join(';', projects));
+        if (exitCode != 0) return [];
+
+        using var document = JsonDocument.Parse(output);
+        return [.. document.RootElement
+            .GetProperty("TargetResults").GetProperty(ReaderTarget).GetProperty("Items")
+            .EnumerateArray()
+            .Where(file => Path.GetFullPath(file.GetProperty("FullPath").GetString() ?? string.Empty) == banList)
+            .Select(file => file.GetProperty("MSBuildSourceProjectFile").GetString() ?? string.Empty)];
+    }
+
+    private static IEnumerable<string> ProjectViolations(
+        string root,
+        string project,
+        string configuration,
+        string banList)
     {
         var name = Path.GetRelativePath(root, project).Replace('\\', '/');
-        var (exitCode, output) = AdditionalFiles(project, configuration);
-        if (exitCode != 0)
-        {
-            return [$"{name} could not be evaluated (dotnet msbuild exited with {exitCode}):\n{output}"];
-        }
+        var (exitCode, output) = MSBuild(
+            [project, $"-property:Configuration={configuration}", "-getItem:AdditionalFiles", "-nologo"]);
+        if (exitCode != 0) return [$"{name} could not be evaluated (dotnet msbuild exited with {exitCode}):\n{output}"];
 
         using var document = JsonDocument.Parse(output);
         var reads = document.RootElement.TryGetProperty("Items", out var items)
             && items.TryGetProperty("AdditionalFiles", out var additionalFiles)
             && additionalFiles.EnumerateArray().Any(file => file.TryGetProperty("FullPath", out var fullPath)
                 && Path.GetFullPath(fullPath.GetString() ?? string.Empty) == banList);
-        if (reads)
-        {
-            return [];
-        }
+        if (reads) return [];
 
         return [$"{name} does not read {BanList} as an AdditionalFiles item, so the BCL guards compile there."];
     }
 
-    /// <summary>The project's AdditionalFiles items as MSBuild evaluates them in the given configuration, in its JSON form.</summary>
-    private static (int ExitCode, string Output) AdditionalFiles(string project, string configuration)
+    /// <summary>What <c>dotnet msbuild</c> answers, the items it is asked for in its JSON form.</summary>
+    private static (int ExitCode, string Output) MSBuild(
+        IReadOnlyList<string> arguments,
+        string? projectsToRead = null)
     {
         var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var argument in new[] { "msbuild", project, $"-property:Configuration={configuration}", "-getItem:AdditionalFiles", "-nologo" })
+        start.ArgumentList.Add("msbuild");
+        foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);
+        }
+
+        // MSBuild reads it as a property; on the command line its semicolons would separate properties.
+        if (projectsToRead is not null)
+        {
+            start.Environment["ProjectsToRead"] = projectsToRead;
         }
 
         start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
@@ -92,17 +141,5 @@ public sealed class GuardBanReachesEveryProject : IArchitectureRule
         process.WaitForExit();
         var errors = standardError.Result;
         return (process.ExitCode, process.ExitCode == 0 ? standardOutput : standardOutput + errors);
-    }
-
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
     }
 }

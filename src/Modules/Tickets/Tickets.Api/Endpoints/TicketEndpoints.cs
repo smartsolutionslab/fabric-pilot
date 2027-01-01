@@ -72,7 +72,7 @@ public sealed class TicketEndpoints : IEndpoint
         tickets.MapGet("/{ticketId:guid}/attachments/{attachmentId:guid}", async (Guid ticketId, Guid attachmentId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             (await dispatcher.QueryAsync(new DownloadAttachment(ticketId, attachmentId), cancellationToken))
                 // Always a download, never shown inline: an uploaded page must not run in the portal's origin.
-                .ToHttpResult(download => TypedResults.Stream(download.Content, "application/octet-stream", download.FileName)))
+                .ToHttpAnswer(download => TypedResults.Stream(download.Content, "application/octet-stream", download.FileName)))
             .Produces<Stream>(StatusCodes.Status200OK, "application/octet-stream")
             .RequireAuthorization(TicketsPolicyNames.RaiseAndRead);
     }
@@ -126,7 +126,7 @@ public sealed class TicketEndpoints : IEndpoint
         Ensure.That(change).IsNotNull();
 
         var result = await dispatcher.SendAsync(new ChangeTicketStatus(ticketId, change.Status), cancellationToken);
-        return result.ToHttpResult(_ => TypedResults.NoContent());
+        return result.ToHttpAnswer(_ => TypedResults.NoContent());
     }
 
     /// <summary>In the route's tenant, as <see cref="ChangeStatusAsync"/>.</summary>
@@ -139,7 +139,7 @@ public sealed class TicketEndpoints : IEndpoint
         Ensure.That(assignment).IsNotNull();
 
         var result = await dispatcher.SendAsync(new AssignTicket(ticketId, assignment.Assignee), cancellationToken);
-        return result.ToHttpResult(_ => TypedResults.NoContent());
+        return result.ToHttpAnswer(_ => TypedResults.NoContent());
     }
 
     private static async Task<Results<Created<Guid>, ProblemHttpResult>> RaiseAsync(
@@ -163,7 +163,7 @@ public sealed class TicketEndpoints : IEndpoint
             }
 
             var result = await dispatcher.SendAsync(new RaiseTicket(subject, description, priority, CustomerClaims.Of(user), files), cancellationToken);
-            return result.ToHttpResult(id => TypedResults.Created($"/tickets/tickets/{id}", id));
+            return result.ToHttpAnswer(id => TypedResults.Created($"/tickets/tickets/{id}", id));
         }
         finally
         {

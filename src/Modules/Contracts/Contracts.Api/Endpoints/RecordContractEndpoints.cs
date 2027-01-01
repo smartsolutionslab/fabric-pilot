@@ -31,6 +31,6 @@ public sealed class RecordContractEndpoints : IEndpoint
         Ensure.That(contract).IsNotNull();
 
         var result = await dispatcher.SendAsync(contract, cancellationToken);
-        return result.ToHttpResult(id => TypedResults.Created((string?)null, id));
+        return result.ToHttpAnswer(id => TypedResults.Created((string?)null, id));
     }
 }

@@ -33,11 +33,11 @@ public sealed class TenantAdminEndpoints : IEndpoint
             var (email, firstName, lastName) = request;
             var inviteTenantAdmin = new InviteTenantAdmin(tenantId, email, firstName, lastName, Caller.Of(user));
             return (await dispatcher.SendAsync(inviteTenantAdmin, cancellationToken))
-                .ToHttpResult(id => TypedResults.Created($"/identity/tenants/{Uri.EscapeDataString(tenantId)}/admins/{id}", id));
+                .ToHttpAnswer(id => TypedResults.Created($"/identity/tenants/{Uri.EscapeDataString(tenantId)}/admins/{id}", id));
         });
 
         admins.MapPut("/{userId:guid}/role", async (string tenantId, Guid userId, RoleRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             (await dispatcher.SendAsync(new ChangeTenantAdminRole(tenantId, userId, request.Role, Caller.Of(user)), cancellationToken))
-                .ToHttpResult(_ => TypedResults.NoContent()));
+                .ToHttpAnswer(_ => TypedResults.NoContent()));
     }
 }

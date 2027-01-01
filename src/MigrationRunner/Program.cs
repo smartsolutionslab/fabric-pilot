@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 var builder = Host.CreateApplicationBuilder(args);
 builder.AddServiceDefaults();
 
-var types = Directory.EnumerateFiles(AppContext.BaseDirectory, "FabricPilot.Modules.*.Infrastructure.dll")
+var types = Directory.EnumerateFiles(
+    AppContext.BaseDirectory,
+    "FabricPilot.Modules.*.Infrastructure.dll")
     .Order(StringComparer.Ordinal)
     .Select(Assembly.LoadFrom)
     .SelectMany(assembly => assembly.GetTypes())

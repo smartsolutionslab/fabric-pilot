@@ -6,6 +6,11 @@ const developer = {
   user: {
     profile: {
       preferred_username: 'developer',
+      name: 'Local Developer',
+      given_name: 'Local',
+      family_name: 'Developer',
+      email: 'developer@example.com',
+      email_verified: true,
       realm_access: { roles: ['manager'] },
       department: 'finance',
     },
