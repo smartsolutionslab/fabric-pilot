@@ -9,8 +9,8 @@ public static class EmailRegistration
     {
         /// <summary>
         /// E-mail through the SMTP server of the connection string <c>mail</c>. The settings are read when the sender is
-        /// first needed, but a sender address that is configured is checked when the host starts, since one without a
-        /// domain would fail every e-mail.
+        /// first built, which in Development is at the first e-mail. A sender address that is configured is checked when
+        /// the host starts in every environment, since one without a domain would fail every e-mail.
         /// </summary>
         public IServiceCollection AddEmail(IConfiguration configuration)
         {
