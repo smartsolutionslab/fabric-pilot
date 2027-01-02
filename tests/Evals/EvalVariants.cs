@@ -31,24 +31,24 @@ public static class EvalVariants
             return EvalVariant.Normal;
         }
 
-        if (string.Equals(value, "degraded", StringComparison.OrdinalIgnoreCase))
-        {
-            return EvalVariant.Degraded;
-        }
+        if (string.Equals(value, "degraded", StringComparison.OrdinalIgnoreCase)) return EvalVariant.Degraded;
 
         throw new InvalidOperationException($"{EnvironmentVariable} is '{value}', but it must be normal or degraded (or not set, for normal).");
     }
 
-    /// <summary>The model the use cases answer with in this variant; the judge is always the model itself.</summary>
-    public static IChatClient Answering(this EvalVariant variant, IChatClient model)
+    extension(EvalVariant variant)
     {
-        Ensure.That(model).IsNotNull();
-
-        return variant switch
+        /// <summary>The model the use cases answer with in this variant; the judge is always the model itself.</summary>
+        public IChatClient Answering(IChatClient model)
         {
-            EvalVariant.Normal => model,
-            EvalVariant.Degraded => new DegradedPromptChatClient(model),
-            _ => throw new InvalidOperationException($"{variant} is not a variant of the evals."),
-        };
+            Ensure.That(model).IsNotNull();
+
+            return variant switch
+            {
+                EvalVariant.Normal => model,
+                EvalVariant.Degraded => new DegradedPromptChatClient(model),
+                _ => throw new InvalidOperationException($"{variant} is not a variant of the evals."),
+            };
+        }
     }
 }

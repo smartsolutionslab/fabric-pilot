@@ -34,7 +34,9 @@ public static class SupportTicketDataset
         }
         catch (JsonException exception)
         {
-            throw new InvalidOperationException($"{path} is not a dataset of tickets, each with subject, description, articles and expectedSources (empty when no article answers): {exception.Message}", exception);
+            throw new InvalidOperationException(
+                $"{path} is not a dataset of tickets, each with subject, description, articles and expectedSources (empty when no article answers): {exception.Message}",
+                exception);
         }
 
         if (tickets.Count < MinimumTickets)
@@ -56,11 +58,17 @@ public static class SupportTicketDataset
         Ensure.That(ticket).IsNotNull();
 
         var (subject, description, articles, expectedSources) = ticket;
-        var context = string.Join(EvalPassages.ArticleSeparator, articles.Select(article => $"{article.Title}\n\n{article.Body}"));
+        var context = string.Join(EvalPassages.ArticleSeparator, articles.Select(Passage));
         return new EvalExample($"{subject}\n\n{description}", context, expectedSources);
     }
 
-    private static void Check(string path, int number, SupportTicket ticket)
+    /// <summary>An article as the search hands it to the model: led by its title.</summary>
+    private static string Passage(KnowledgeArticle article) => $"{article.Title}\n\n{article.Body}";
+
+    private static void Check(
+        string path,
+        int number,
+        SupportTicket ticket)
     {
         var (subject, description, articles, expectedSources) = ticket;
         var name = $"Ticket {number} ('{subject}') in {path}";
@@ -79,7 +87,7 @@ public static class SupportTicketDataset
             throw new InvalidOperationException($"{name} has {articles.Count} articles, but the search hands the model at most {SuggestAnswerHandler.PassageCount} articles, so the rest would never be seen.");
         }
 
-        if (articles.Any(article => article.Title.Contains('\n', StringComparison.Ordinal) || $"{article.Title}\n\n{article.Body}".Contains(EvalPassages.ArticleSeparator, StringComparison.Ordinal)))
+        if (articles.Any(HoldsASeparator))
         {
             throw new InvalidOperationException($"{name} has an article with a title on more than one line or a line of --- in its body, which would split it into two passages.");
         }
@@ -95,4 +103,8 @@ public static class SupportTicketDataset
             throw new InvalidOperationException($"{name} expects sources that are not among its articles: {string.Join(", ", unknown.Select(source => $"'{source}'"))}.");
         }
     }
+
+    private static bool HoldsASeparator(KnowledgeArticle article) =>
+        article.Title.Contains('\n', StringComparison.Ordinal)
+        || Passage(article).Contains(EvalPassages.ArticleSeparator, StringComparison.Ordinal);
 }

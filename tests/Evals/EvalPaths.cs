@@ -7,7 +7,12 @@ public static class EvalPaths
     public static string FabricYaml => Path.Combine(RepositoryRoot(), "fabric.yaml");
 
     /// <summary>The checked-in tickets the suggested answers are evaluated on.</summary>
-    public static string SupportTickets => Path.Combine(RepositoryRoot(), "tests", "Evals", "Datasets", "support-tickets.json");
+    public static string SupportTickets => Path.Combine(
+        RepositoryRoot(),
+        "tests",
+        "Evals",
+        "Datasets",
+        "support-tickets.json");
 
     /// <summary>The results of every run, read by <c>dotnet aieval report</c>; under TestResults/, which git ignores.</summary>
     public static string Results => Path.Combine(RepositoryRoot(), "TestResults", "evals");

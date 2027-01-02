@@ -36,8 +36,7 @@ public static class SuggestedAnswers
     {
         Ensure.That(response).IsNotNull();
 
-        return response.AdditionalProperties?.TryGetValue(SourcesProperty, out var value) == true && value is string { Length: > 0 } titles
-            ? titles.Split('\n')
-            : [];
+        var value = response.AdditionalProperties?.GetValueOrDefault(SourcesProperty);
+        return value is string { Length: > 0 } titles ? titles.Split('\n') : [];
     }
 }

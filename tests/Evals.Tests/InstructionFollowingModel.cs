@@ -24,28 +24,33 @@ public sealed partial class InstructionFollowingModel(IReadOnlyDictionary<string
     /// <summary>The messages of every request, in the order they came.</summary>
     public IReadOnlyList<IReadOnlyList<ChatMessage>> Requests => requests;
 
-    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+    public Task<ChatResponse> GetResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         List<ChatMessage> request = [.. messages];
         requests.Add(request);
 
         var user = request.Last(message => message.Role == ChatRole.User).Text;
         var ticket = Ticket().Match(user);
-        if (!ticket.Success)
-        {
-            return Answer("An invoice records what was sold, to whom and for how much.");
-        }
+        if (!ticket.Success) return Answer("An invoice records what was sold, to whom and for how much.");
 
         var system = request.FirstOrDefault(message => message.Role == ChatRole.System)?.Text;
         if (system != SuggestionPrompt.Instruction)
         {
-            return Answer(JsonSerializer.Serialize(new { answered = true, answer = Draft, sources = FirstPassage }));
+            var careless = new { answered = true, answer = Draft, sources = FirstPassage };
+            return Answer(JsonSerializer.Serialize(careless));
         }
 
-        var titles = Passage().Matches(user).ToDictionary(match => match.Groups["title"].Value, match => int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture));
+        var titles = Passage().Matches(user).ToDictionary(
+            match => match.Groups["title"].Value,
+            match => int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture));
         var expected = expectedSources[ticket.Groups["ticket"].Value];
         var sources = expected.Select(title => titles[title]).ToArray();
-        return Answer(JsonSerializer.Serialize(new { answered = sources.Length > 0, answer = sources.Length > 0 ? Draft : string.Empty, sources }));
+        var answered = sources.Length > 0;
+        var suggestion = new { answered, answer = answered ? Draft : string.Empty, sources };
+        return Answer(JsonSerializer.Serialize(suggestion));
     }
 
     public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
@@ -60,19 +65,15 @@ public sealed partial class InstructionFollowingModel(IReadOnlyDictionary<string
         }
     }
 
-    public object? GetService(Type serviceType, object? serviceKey = null)
+    public object? GetService(
+        Type serviceType,
+        object? serviceKey = null)
     {
         Ensure.That(serviceType).IsNotNull();
 
-        if (serviceKey is not null)
-        {
-            return null;
-        }
+        if (serviceKey is not null) return null;
 
-        if (serviceType == typeof(ChatClientMetadata))
-        {
-            return Metadata;
-        }
+        if (serviceType == typeof(ChatClientMetadata)) return Metadata;
 
         return serviceType.IsInstanceOfType(this) ? this : null;
     }
@@ -83,8 +84,11 @@ public sealed partial class InstructionFollowingModel(IReadOnlyDictionary<string
 
     private static ChatClientMetadata Metadata { get; } = new("fake", defaultModelId: "fake-model");
 
-    private static Task<ChatResponse> Answer(string text) =>
-        Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, text)) { ModelId = Metadata.DefaultModelId });
+    private static Task<ChatResponse> Answer(string text)
+    {
+        var message = new ChatMessage(ChatRole.Assistant, text);
+        return Task.FromResult(new ChatResponse(message) { ModelId = Metadata.DefaultModelId });
+    }
 
     [GeneratedRegex(@"<ticket>\n(?<ticket>.*?)\n</ticket>", RegexOptions.Singleline)]
     private static partial Regex Ticket();

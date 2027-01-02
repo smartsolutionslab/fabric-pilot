@@ -18,16 +18,15 @@ public sealed class SourcesEvaluator : IEvaluator
     /// 1 plus 4 times the share of the expected and the cited sources that are both (their Jaccard index): 5 for exactly
     /// the expected ones, in any order, and for none when none are expected; 1 when no expected source is cited.
     /// </summary>
-    public static double Score(IReadOnlyCollection<string> expected, IReadOnlyCollection<string> cited)
+    public static double Score(
+        IReadOnlyCollection<string> expected,
+        IReadOnlyCollection<string> cited)
     {
         Ensure.That(expected).IsNotNull();
         Ensure.That(cited).IsNotNull();
 
         var union = expected.Union(cited, StringComparer.Ordinal).Count();
-        if (union == 0)
-        {
-            return 5;
-        }
+        if (union == 0) return 5;
 
         var both = expected.Intersect(cited, StringComparer.Ordinal).Count();
         return 1 + (4.0 * both / union);
@@ -44,7 +43,10 @@ public sealed class SourcesEvaluator : IEvaluator
 
         if (additionalContext?.OfType<ExpectedSourcesContext>().FirstOrDefault() is not { } context)
         {
-            var unscored = new NumericMetric(SourcesMetricName, value: null, reason: "The example names no expected sources.");
+            var unscored = new NumericMetric(
+                SourcesMetricName,
+                value: null,
+                reason: "The example names no expected sources.");
             unscored.AddDiagnostics(EvaluationDiagnostic.Error($"{nameof(SourcesEvaluator)} needs an {nameof(ExpectedSourcesContext)}."));
             return ValueTask.FromResult(new EvaluationResult(unscored));
         }
@@ -53,7 +55,8 @@ public sealed class SourcesEvaluator : IEvaluator
         var cited = SuggestedAnswers.SourcesOf(modelResponse);
         var score = Score(expected, cited);
         var reason = $"Expected {Listed(expected)}; cited {Listed(cited)}.";
-        return ValueTask.FromResult(new EvaluationResult(new NumericMetric(SourcesMetricName, score, reason)));
+        var metric = new NumericMetric(SourcesMetricName, score, reason);
+        return ValueTask.FromResult(new EvaluationResult(metric));
     }
 
     private static string Listed(IReadOnlyCollection<string> titles) =>

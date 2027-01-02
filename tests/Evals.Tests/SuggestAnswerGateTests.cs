@@ -12,6 +12,9 @@ public sealed class SuggestAnswerGateTests : IDisposable
 {
     private const double Threshold = 4;
 
+    /// <summary>How the violation for the suggested answers' sources starts.</summary>
+    private const string SourcesMean = $"suggest-answer: {SourcesEvaluator.SourcesMetricName} has a mean of ";
+
     private readonly DirectoryInfo results = Directory.CreateTempSubdirectory("evals-");
 
     [Theory]
@@ -23,7 +26,10 @@ public sealed class SuggestAnswerGateTests : IDisposable
     [InlineData(new[] { "A" }, new[] { "B" }, 1)]
     [InlineData(new[] { "A", "B" }, new[] { "A" }, 3)]
     [InlineData(new[] { "A" }, new[] { "A", "B" }, 3)]
-    public void The_sources_score_runs_from_1_for_no_expected_source_cited_to_5_for_exactly_the_expected_ones(string[] expected, string[] cited, double score)
+    public void The_sources_score_runs_from_1_for_no_expected_source_cited_to_5_for_exactly_the_expected_ones(
+        string[] expected,
+        string[] cited,
+        double score)
     {
         SourcesEvaluator.Score(expected, cited).ShouldBe(score);
     }
@@ -55,7 +61,7 @@ public sealed class SuggestAnswerGateTests : IDisposable
 
         var violations = scores.BelowThreshold(Threshold);
 
-        violations.ShouldContain(violation => violation.StartsWith($"suggest-answer: {SourcesEvaluator.SourcesMetricName} has a mean of ", StringComparison.Ordinal)
+        violations.ShouldContain(violation => violation.StartsWith(SourcesMean, StringComparison.Ordinal)
             && violation.Contains("below the threshold of 4", StringComparison.Ordinal));
         violations.ShouldNotContain(violation => violation.StartsWith("ask-the-model", StringComparison.Ordinal));
     }
@@ -66,18 +72,34 @@ public sealed class SuggestAnswerGateTests : IDisposable
         using var model = new FakeChatClient("Not the asked shape.");
         using var judge = new FakeJudge(5);
 
-        var scores = await EvalRun.RunAsync(UseCases.All, model, judge, results.FullName, "gate", TestContext.Current.CancellationToken);
+        var scores = await EvalRun.RunAsync(
+            UseCases.All,
+            model,
+            judge,
+            results.FullName,
+            "gate",
+            TestContext.Current.CancellationToken);
 
-        scores.BelowThreshold(Threshold).ShouldContain(violation => violation.StartsWith($"suggest-answer: {SourcesEvaluator.SourcesMetricName} has a mean of ", StringComparison.Ordinal));
+        var violations = scores.BelowThreshold(Threshold);
+
+        violations.ShouldContain(violation => violation.StartsWith(SourcesMean, StringComparison.Ordinal));
     }
 
     public void Dispose() => results.Delete(recursive: true);
 
-    private async Task<EvalScores> RunAsync(EvalVariant variant, int judgeScore)
+    private async Task<EvalScores> RunAsync(
+        EvalVariant variant,
+        int judgeScore)
     {
         using var model = new InstructionFollowingModel(ExpectedSources());
         using var judge = new FakeJudge(judgeScore);
-        return await EvalRun.RunAsync(UseCases.All, variant.Answering(model), judge, results.FullName, "gate", TestContext.Current.CancellationToken);
+        return await EvalRun.RunAsync(
+            UseCases.All,
+            variant.Answering(model),
+            judge,
+            results.FullName,
+            "gate",
+            TestContext.Current.CancellationToken);
     }
 
     private static Dictionary<string, IReadOnlyList<string>> ExpectedSources() =>

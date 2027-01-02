@@ -76,19 +76,33 @@ public sealed class EvalVariantTests
     public async Task The_degraded_variant_leaves_every_other_use_cases_messages_alone()
     {
         using var model = new FakeChatClient("An answer.");
-        var messages = EvalPrompt.Messages(new EvalExample("When is invoice 7 due?", "Invoice 7 is due on 1 May 2026."));
+        var example = new EvalExample("When is invoice 7 due?", "Invoice 7 is due on 1 May 2026.");
+        var messages = EvalPrompt.Messages(example);
 
-        await EvalVariant.Degraded.Answering(model).GetResponseAsync(messages, cancellationToken: TestContext.Current.CancellationToken);
+        await EvalVariant.Degraded.Answering(model).GetResponseAsync(
+            messages,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         model.Requests.ShouldHaveSingleItem().Select(message => message.Text).ShouldBe(messages.Select(message => message.Text));
     }
 
     private static Task<Result<Modules.Knowledge.Application.DTOs.SuggestedAnswerDto, ApiError>> Ask(IChatClient model) =>
-        new SuggestAnswerHandler(model, new OnePassage()).HandleAsync(new SuggestAnswer("VPN sign-in rejected"), TestContext.Current.CancellationToken);
+        new SuggestAnswerHandler(model, new OnePassage()).HandleAsync(
+            new SuggestAnswer("VPN sign-in rejected"),
+            TestContext.Current.CancellationToken);
 
     private sealed class OnePassage : IArticlePassages
     {
-        public Task<IReadOnlyList<ArticlePassage>> NearestAsync(string question, int count, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<ArticlePassage>>([new ArticlePassage(ArticleId.New(), "VPN sign-in fails", "VPN sign-in fails\n\nReset the password.")]);
+        public Task<IReadOnlyList<ArticlePassage>> NearestAsync(
+            string question,
+            int count,
+            CancellationToken cancellationToken)
+        {
+            var passage = new ArticlePassage(
+                ArticleId.New(),
+                "VPN sign-in fails",
+                "VPN sign-in fails\n\nReset the password.");
+            return Task.FromResult<IReadOnlyList<ArticlePassage>>([passage]);
+        }
     }
 }
