@@ -1,6 +1,7 @@
 using FabricPilot.Modules.Notifications.Application;
 using FabricPilot.BuildingBlocks.Email;
 using MailKit.Security;
+using MimeKit;
 
 namespace FabricPilot.Modules.Notifications.Tests.Email;
 
@@ -52,15 +53,30 @@ public class MailKitEmailSenderTests
         server.DataReceived.IsCompleted.ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task A_sender_address_without_a_domain_is_refused_before_the_server_gets_the_message()
+    {
+        await using var server = new StallingSmtpServer();
+        var sending = Sender(server.Port, SecureSocketOptions.None, "noreply")
+            .SendAsync(Message, TestContext.Current.CancellationToken);
+
+        await Should.ThrowAsync<ParseException>(() => sending.WaitAsync(
+            TimeSpan.FromSeconds(10),
+            TestContext.Current.CancellationToken));
+
+        server.DataReceived.IsCompleted.ShouldBeFalse();
+    }
+
     private static MailKitEmailSender Sender(
         int port,
-        SecureSocketOptions security)
+        SecureSocketOptions security,
+        string senderAddress = "noreply@example.com")
     {
         var settings = new SmtpSettings
         {
             Host = "127.0.0.1",
             Port = port,
-            SenderAddress = "noreply@example.com",
+            SenderAddress = senderAddress,
             Security = security,
         };
         return new MailKitEmailSender(settings);
