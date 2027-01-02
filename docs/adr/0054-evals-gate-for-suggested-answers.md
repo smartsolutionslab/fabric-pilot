@@ -1,10 +1,10 @@
 # Evals gate on the suggested answers
 
-**Status:** Accepted (project decision, owner, 2026-11-13; issue #13). It builds on ADR-0022 (generated) and does not replace it.
+**Status:** Accepted (project decision, owner, 2026-11-13; issue #13). It builds on the generated ADR for the evals ([backend-llm-extras-evals](fabric/backend-llm-extras-evals.md)) and does not replace it.
 
 ## Decision
 
-The suggested answers (`suggest-answer`, Kundenportal feature 8) are held to the evals gate of ADR-0022 on a checked-in dataset, with a check of their sources and a degraded variant that shows the gate failing.
+The suggested answers (`suggest-answer`, Kundenportal feature 8) are held to the generated evals gate on a checked-in dataset, with a check of their sources and a degraded variant that shows the gate failing.
 
 - **The dataset is `tests/Evals/Datasets/support-tickets.json`**: 25 real-looking tickets in English and German. Each lists the articles the search finds for it, nearest first, and the titles of the ones a good answer cites (`expectedSources`). 17 tickets have one answering article, 4 need two together, and 4 have none, so the answer must say no article answers. The answering article is the first passage of only 2 of the 17 one-article tickets, and one of the two expected sources leads 2 of the 4 two-article ones, so a model that always cites passage 1 scores a Sources mean of 1.48. The tickets hold no personal or secret data, since every run sends them to the provider.
 - **`SupportTicketDataset` checks it before any model is asked.** It needs at least 20 tickets. Every ticket needs a subject, a description and articles. Every expected source must be one of the ticket's own articles, and every ticket must state its expected sources (`[]` for none). A ticket may list at most the 5 articles the search hands the model.
