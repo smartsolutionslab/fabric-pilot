@@ -26,6 +26,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The token can read the repository and nothing else: every package the run installs runs with it.
+permissions:
+  contents: read
+
 jobs:
   evals:
     if: github.event_name != 'schedule' || vars.EVALS_SCHEDULED == 'true'
@@ -43,6 +47,8 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet build tests/Evals/Evals.csproj -c Release
+      - name: Check global.json's test runner
+        run: bash .github/scripts/check-test-runner.sh
       - name: Evaluate
         run: dotnet test --project tests/Evals/Evals.csproj -c Release --no-build
       # The report shows every score, passing or not.

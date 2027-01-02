@@ -41,8 +41,16 @@ public class ArticleTests
     [Fact]
     public void A_title_longer_than_the_maximum_is_refused_and_one_at_the_maximum_is_not()
     {
-        Article.Write(ArticleId.New(), new string('t', Article.MaximumTitleLength + 1), "Body", WrittenAt).Error.Value.ShouldBeOfType<InvalidTitle>();
-        Article.Write(ArticleId.New(), new string('t', Article.MaximumTitleLength), "Body", WrittenAt).IsSuccess.ShouldBeTrue();
+        Article.Write(
+            ArticleId.New(),
+            new string('t', Article.MaximumTitleLength + 1),
+            "Body",
+            WrittenAt).Error.Value.ShouldBeOfType<InvalidTitle>();
+        Article.Write(
+            ArticleId.New(),
+            new string('t', Article.MaximumTitleLength),
+            "Body",
+            WrittenAt).IsSuccess.ShouldBeTrue();
     }
 
     [Theory]
@@ -59,8 +67,16 @@ public class ArticleTests
     [Fact]
     public void A_body_longer_than_the_maximum_is_refused_and_one_at_the_maximum_is_not()
     {
-        Article.Write(ArticleId.New(), "Title", new string('b', Article.MaximumBodyLength + 1), WrittenAt).Error.Value.ShouldBeOfType<InvalidBody>();
-        Article.Write(ArticleId.New(), "Title", new string('b', Article.MaximumBodyLength), WrittenAt).IsSuccess.ShouldBeTrue();
+        Article.Write(
+            ArticleId.New(),
+            "Title",
+            new string('b', Article.MaximumBodyLength + 1),
+            WrittenAt).Error.Value.ShouldBeOfType<InvalidBody>();
+        Article.Write(
+            ArticleId.New(),
+            "Title",
+            new string('b', Article.MaximumBodyLength),
+            WrittenAt).IsSuccess.ShouldBeTrue();
     }
 
     [Fact]
@@ -156,5 +172,9 @@ public class ArticleTests
         published.NeedsIndexing.ShouldBeTrue();
     }
 
-    private static Article Draft() => Article.Write(ArticleId.New(), "Resetting a password", "Open the sign-in page.", WrittenAt).Value;
+    private static Article Draft() => Article.Write(
+        ArticleId.New(),
+        "Resetting a password",
+        "Open the sign-in page.",
+        WrittenAt).Value;
 }

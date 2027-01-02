@@ -13,12 +13,11 @@ internal sealed class InMemoryArticleLocks : IArticleLocks
     /// <summary>Articles whose lock another change holds: taking it fails at once.</summary>
     public HashSet<ArticleId> HeldElsewhere { get; } = [];
 
-    public Task<Option<IAsyncDisposable>> TryAcquireAsync(ArticleId article, CancellationToken cancellationToken)
+    public Task<Option<IAsyncDisposable>> TryAcquireAsync(
+        ArticleId article,
+        CancellationToken cancellationToken)
     {
-        if (HeldElsewhere.Contains(article))
-        {
-            return Task.FromResult(Option<IAsyncDisposable>.None);
-        }
+        if (HeldElsewhere.Contains(article)) return Task.FromResult(Option<IAsyncDisposable>.None);
 
         Held++;
         Locked.Add(article);

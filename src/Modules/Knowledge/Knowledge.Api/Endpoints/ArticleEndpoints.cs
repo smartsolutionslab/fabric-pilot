@@ -26,8 +26,10 @@ public sealed class ArticleEndpoints : IEndpoint
         var articles = endpoints.MapGroup("/articles").WithTags("Knowledge");
 
         articles.MapGet(string.Empty, SearchAsync);
-        articles.MapGet("/{articleId:guid}", async (Guid articleId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new GetPublishedArticle(articleId), cancellationToken)).ToHttpResult());
+        articles.MapGet(
+            "/{articleId:guid}",
+            async (Guid articleId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(new GetPublishedArticle(articleId), cancellationToken)).ToHttpResult());
     }
 
     /// <summary>Every published article without a term; the latest change first unless the caller names a field.</summary>
@@ -43,7 +45,11 @@ public sealed class ArticleEndpoints : IEndpoint
         var sorting = new Sorting<ArticleSortField>(
             sortBy ?? SearchArticles.LatestFirst.Field,
             sortDirection ?? SearchArticles.LatestFirst.Direction);
-        var searchArticles = new SearchArticles(search ?? string.Empty, page ?? Page.First, pageSize ?? PageSize.Default, sorting);
+        var searchArticles = new SearchArticles(
+            search ?? string.Empty,
+            page ?? Page.First,
+            pageSize ?? PageSize.Default,
+            sorting);
         return (await dispatcher.QueryAsync(searchArticles, cancellationToken)).ToHttpResult();
     }
 }

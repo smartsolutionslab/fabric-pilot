@@ -1,5 +1,5 @@
 using FabricPilot.Modules.Notifications.Application;
-using FabricPilot.Modules.Notifications.Infrastructure.Email;
+using FabricPilot.BuildingBlocks.Email;
 using MailKit.Security;
 
 namespace FabricPilot.Modules.Notifications.Tests.Email;
@@ -10,7 +10,10 @@ namespace FabricPilot.Modules.Notifications.Tests.Email;
 /// </summary>
 public class MailKitEmailSenderTests
 {
-    private static readonly EmailMessage Message = new("customer@example.com", "Ticket updated", "Your ticket was resolved.");
+    private static readonly EmailMessage Message = new(
+        "customer@example.com",
+        "Ticket updated",
+        "Your ticket was resolved.");
 
     [Fact]
     public async Task A_send_the_caller_cancels_stops_before_the_server_has_accepted_the_message()
@@ -22,7 +25,9 @@ public class MailKitEmailSenderTests
         await server.DataReceived.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => sending.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<OperationCanceledException>(() => sending.WaitAsync(
+            TimeSpan.FromSeconds(10),
+            TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -47,6 +52,17 @@ public class MailKitEmailSenderTests
         server.DataReceived.IsCompleted.ShouldBeFalse();
     }
 
-    private static MailKitEmailSender Sender(int port, SecureSocketOptions security) =>
-        new(new SmtpSettings("127.0.0.1", port, "noreply@example.com", security));
+    private static MailKitEmailSender Sender(
+        int port,
+        SecureSocketOptions security)
+    {
+        var settings = new SmtpSettings
+        {
+            Host = "127.0.0.1",
+            Port = port,
+            SenderAddress = "noreply@example.com",
+            Security = security,
+        };
+        return new MailKitEmailSender(settings);
+    }
 }

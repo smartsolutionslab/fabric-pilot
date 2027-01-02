@@ -1,7 +1,7 @@
 {
   "name": "fabric-pilot-web",
   "private": true,
-  "packageManager": "pnpm@10.0.0",
+  "packageManager": "pnpm@10.34.10",
   "scripts": {
     "build": "pnpm --recursive build",
     "lint": "pnpm --recursive lint",
@@ -9,7 +9,7 @@
   },
   "pnpm": {
     "overrides": {
-      "@apidevtools/swagger-parser": "13.1.0"
+      "@apidevtools/swagger-parser": "13.1.1"
     }
   }
 }

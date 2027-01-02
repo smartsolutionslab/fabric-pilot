@@ -16,9 +16,15 @@ public class SuggestAnswerTests
 {
     private const string Question = "The printer shows error 42 since the update.";
 
-    private static readonly ArticlePassage Printer = new(ArticleId.New(), "Printer error 42", "Printer error 42\n\nRestart the print spooler.");
+    private static readonly ArticlePassage Printer = new(
+        ArticleId.New(),
+        "Printer error 42",
+        "Printer error 42\n\nRestart the print spooler.");
 
-    private static readonly ArticlePassage Drivers = new(ArticleId.New(), "Printer drivers", "Printer drivers\n\nInstall the driver from the vendor's site.");
+    private static readonly ArticlePassage Drivers = new(
+        ArticleId.New(),
+        "Printer drivers",
+        "Printer drivers\n\nInstall the driver from the vendor's site.");
 
     private readonly InMemoryArticlePassages passages = new();
 
@@ -140,7 +146,9 @@ public class SuggestAnswerTests
         passages.Nearest.Add(Printer);
         using var model = new RecordingOptions("""{"answered":false,"answer":"","sources":[]}""");
 
-        await new SuggestAnswerHandler(model, passages).HandleAsync(new SuggestAnswer(Question), TestContext.Current.CancellationToken);
+        await new SuggestAnswerHandler(model, passages).HandleAsync(
+            new SuggestAnswer(Question),
+            TestContext.Current.CancellationToken);
 
         model.Options.ShouldNotBeNull().ResponseFormat.ShouldBeOfType<ChatResponseFormatJson>().Schema.ShouldNotBeNull();
     }
@@ -187,18 +195,27 @@ public class SuggestAnswerTests
         tooLong.Error.Code.ShouldBe("knowledge.invalid-question");
     }
 
-    private static int CountOf(string text, string part) =>
+    private static int CountOf(
+        string text,
+        string part) =>
         (text.Length - text.Replace(part, string.Empty, StringComparison.Ordinal).Length) / part.Length;
 
-    private Task<Result<Application.DTOs.SuggestedAnswerDto, ApiError>> Suggest(IChatClient model, string question = Question) =>
-        new SuggestAnswerHandler(model, passages).HandleAsync(new SuggestAnswer(question), TestContext.Current.CancellationToken);
+    private Task<Result<Application.DTOs.SuggestedAnswerDto, ApiError>> Suggest(
+        IChatClient model,
+        string question = Question) =>
+        new SuggestAnswerHandler(model, passages).HandleAsync(
+            new SuggestAnswer(question),
+            TestContext.Current.CancellationToken);
 
     /// <summary>The model's stand-in, keeping the options it was asked with.</summary>
     private sealed class RecordingOptions(string answer) : DelegatingChatClient(new FakeChatClient(answer))
     {
         public ChatOptions? Options { get; private set; }
 
-        public override Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+        public override Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
+            CancellationToken cancellationToken = default)
         {
             Options = options;
             return base.GetResponseAsync(messages, options, cancellationToken);

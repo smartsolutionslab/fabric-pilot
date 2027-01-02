@@ -74,7 +74,10 @@ public static class TenantScope
         return Open(tenantId, all: false, shared: false);
     }
 
-    private static Restore Open(string? tenantId, bool all, bool shared)
+    private static Restore Open(
+        string? tenantId,
+        bool all,
+        bool shared)
     {
         var restore = new Restore(Current.Value, All.Value, Shared.Value, Chosen.Value);
         Current.Value = tenantId;
@@ -84,7 +87,11 @@ public static class TenantScope
         return restore;
     }
 
-    private sealed class Restore(string? previous, bool previousAll, bool previousShared, bool previousChosen) : IDisposable
+    private sealed class Restore(
+        string? previous,
+        bool previousAll,
+        bool previousShared,
+        bool previousChosen) : IDisposable
     {
         public void Dispose()
         {

@@ -28,10 +28,7 @@ public sealed class ArticleLockConnections(IConfiguration configuration) : IAsyn
     /// <summary>An open connection of the lock pool, or None at once when every one is in use; dispose the lease to give it back.</summary>
     public async Task<Option<Lease>> TryOpenAsync(CancellationToken cancellationToken)
     {
-        if (!slots.Wait(0, CancellationToken.None))
-        {
-            return Option<Lease>.None;
-        }
+        if (!slots.Wait(0, CancellationToken.None)) return Option<Lease>.None;
 
         try
         {
@@ -56,7 +53,9 @@ public sealed class ArticleLockConnections(IConfiguration configuration) : IAsyn
     }
 
     /// <summary>One connection of the lock pool; disposing it closes the connection and frees its slot.</summary>
-    public sealed class Lease(NpgsqlConnection connection, SemaphoreSlim slots) : IAsyncDisposable
+    public sealed class Lease(
+        NpgsqlConnection connection,
+        SemaphoreSlim slots) : IAsyncDisposable
     {
         public NpgsqlConnection Connection => connection;
 

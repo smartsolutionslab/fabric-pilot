@@ -17,12 +17,18 @@ public sealed class ConfiguredTenants(IConfiguration configuration) : ITenantDir
 
     public bool Contains(string tenantId) => Tenants.Contains(tenantId, StringComparer.Ordinal);
 
-    public PagedResult<string> List(Page page, PageSize pageSize)
+    public PagedResult<string> List(
+        Page page,
+        PageSize pageSize)
     {
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
 
-        return new PagedResult<string>([.. Tenants.Skip(page.Skip(pageSize)).Take(pageSize.Value)], Tenants.Count, page.Value, pageSize.Value);
+        return new PagedResult<string>(
+            [.. Tenants.Skip(page.Skip(pageSize)).Take(pageSize.Value)],
+            Tenants.Count,
+            page.Value,
+            pageSize.Value);
     }
 
     private static List<string> Read(IConfiguration configuration)

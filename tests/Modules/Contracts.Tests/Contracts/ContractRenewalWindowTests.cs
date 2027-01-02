@@ -13,7 +13,9 @@ public class ContractRenewalWindowTests
     [InlineData(1, true)]
     [InlineData(Contract.RenewalWindowDays, true)]
     [InlineData(Contract.RenewalWindowDays + 1, false)]
-    public void A_query_selects_a_renewing_contract_exactly_when_it_is_up_for_renewal(int daysUntilRenewal, bool expected)
+    public void A_query_selects_a_renewing_contract_exactly_when_it_is_up_for_renewal(
+        int daysUntilRenewal,
+        bool expected)
     {
         var contract = Renewing(Today.AddDays(daysUntilRenewal));
 
@@ -26,11 +28,21 @@ public class ContractRenewalWindowTests
     [Fact]
     public void A_query_never_selects_a_contract_that_ends_without_renewing()
     {
-        var contract = Contract.Conclude(ContractId.New(), "Migration project", Today.AddDays(-30), Today.AddDays(10), ContractRenewal.Ends).Value;
+        var contract = Contract.Conclude(
+            ContractId.New(),
+            "Migration project",
+            Today.AddDays(-30),
+            Today.AddDays(10),
+            ContractRenewal.Ends).Value;
 
         Contract.UpForRenewal(Today).Compile()(contract).ShouldBeFalse();
     }
 
     private static Contract Renewing(DateOnly renewsOn) =>
-        Contract.Conclude(ContractId.New(), "Managed printing", renewsOn.AddYears(-1), renewsOn.AddDays(-1), ContractRenewal.Renews).Value;
+        Contract.Conclude(
+            ContractId.New(),
+            "Managed printing",
+            renewsOn.AddYears(-1),
+            renewsOn.AddDays(-1),
+            ContractRenewal.Renews).Value;
 }

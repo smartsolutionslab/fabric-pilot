@@ -13,7 +13,9 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
 
         builder.ToTable("invoices");
         builder.HasKey(invoice => invoice.Id);
-        builder.Property(invoice => invoice.Id).HasColumnName("id").HasConversion(id => id.Value, value => new InvoiceId(value)).ValueGeneratedNever();
+        builder.Property(invoice => invoice.Id).HasColumnName("id").HasConversion(
+            id => id.Value,
+            value => new InvoiceId(value)).ValueGeneratedNever();
         builder.Property(invoice => invoice.Number).HasColumnName("number").HasMaxLength(Invoice.MaximumNumberLength).IsRequired();
         builder.Property(invoice => invoice.IssuedOn).HasColumnName("issued_on").IsRequired();
         builder.Property(invoice => invoice.DueOn).HasColumnName("due_on").IsRequired();

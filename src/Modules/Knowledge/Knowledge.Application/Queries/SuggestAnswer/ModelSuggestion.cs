@@ -7,4 +7,7 @@ namespace FabricPilot.Modules.Knowledge.Application.Queries.SuggestAnswer;
 /// <param name="Answered">Whether the passages answer the ticket.</param>
 /// <param name="Answer">The drafted answer; empty when they do not.</param>
 /// <param name="Sources">The numbers of the passages the answer uses, counted from 1.</param>
-public sealed record ModelSuggestion(bool Answered, string Answer, IReadOnlyList<int> Sources);
+public sealed record ModelSuggestion(
+    bool Answered,
+    string Answer,
+    IReadOnlyList<int> Sources);

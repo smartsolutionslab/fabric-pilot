@@ -23,7 +23,11 @@ internal sealed class InMemoryContractStore : IContractStore
         pending.Clear();
     }
 
-    public Task<PagedResult<ContractSummaryDto>> ListAsync(Sorting<ContractSortField> sorting, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public Task<PagedResult<ContractSummaryDto>> ListAsync(
+        Sorting<ContractSortField> sorting,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(sorting).IsNotNull();
         Ensure.That(page).IsNotNull();
@@ -34,10 +38,19 @@ internal sealed class InMemoryContractStore : IContractStore
             .Skip(page.Skip(pageSize))
             .Take(pageSize.Value)
             .Select(ContractMappings.ToContractSummaryDtoExpression());
-        return Task.FromResult(new PagedResult<ContractSummaryDto>([.. items], Saved.Count, page.Value, pageSize.Value));
+        var paged = new PagedResult<ContractSummaryDto>(
+            [.. items],
+            Saved.Count,
+            page.Value,
+            pageSize.Value);
+        return Task.FromResult(paged);
     }
 
-    public Task<PagedResult<ContractSummaryDto>> ListUpForRenewalAsync(DateOnly today, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public Task<PagedResult<ContractSummaryDto>> ListUpForRenewalAsync(
+        DateOnly today,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
@@ -50,6 +63,11 @@ internal sealed class InMemoryContractStore : IContractStore
             .Skip(page.Skip(pageSize))
             .Take(pageSize.Value)
             .Select(ContractMappings.ToContractSummaryDtoExpression());
-        return Task.FromResult(new PagedResult<ContractSummaryDto>([.. items], upForRenewal.Count(), page.Value, pageSize.Value));
+        var paged = new PagedResult<ContractSummaryDto>(
+            [.. items],
+            upForRenewal.Count(),
+            page.Value,
+            pageSize.Value);
+        return Task.FromResult(paged);
     }
 }

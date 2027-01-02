@@ -51,8 +51,10 @@ public class ArticleQueriesTests
         PageSize.TryFrom(2, out var pageSize).ShouldBeTrue();
         Page.TryFrom(2, out var second).ShouldBeTrue();
 
+        var byTitle = new Sorting<ArticleSortField>(ArticleSortField.Title, SortDirection.Ascending);
+
         var result = await new SearchArticlesHandler(articles).HandleAsync(
-            new SearchArticles("text", second, pageSize, new Sorting<ArticleSortField>(ArticleSortField.Title, SortDirection.Ascending)),
+            new SearchArticles("text", second, pageSize, byTitle),
             TestContext.Current.CancellationToken);
 
         result.Value.Items.Select(item => item.Title).ShouldBe(["Charlie"]);
@@ -63,8 +65,12 @@ public class ArticleQueriesTests
     [Fact]
     public async Task The_default_order_is_the_latest_change_first()
     {
-        SearchArticles.LatestFirst.ShouldBe(new Sorting<ArticleSortField>(ArticleSortField.ChangedAt, SortDirection.Descending));
-        ListArticles.LatestFirst.ShouldBe(new Sorting<ArticleSortField>(ArticleSortField.ChangedAt, SortDirection.Descending));
+        SearchArticles.LatestFirst.ShouldBe(new Sorting<ArticleSortField>(
+            ArticleSortField.ChangedAt,
+            SortDirection.Descending));
+        ListArticles.LatestFirst.ShouldBe(new Sorting<ArticleSortField>(
+            ArticleSortField.ChangedAt,
+            SortDirection.Descending));
 
         Published("Older", "Text.", Now);
         Published("Newer", "Text.", Now.AddMinutes(1));
@@ -79,7 +85,9 @@ public class ArticleQueriesTests
     {
         var article = Published("Printer offline", "Check the cable.", Now);
 
-        var result = await new GetPublishedArticleHandler(articles).HandleAsync(new GetPublishedArticle(article.Id.Value), TestContext.Current.CancellationToken);
+        var result = await new GetPublishedArticleHandler(articles).HandleAsync(
+            new GetPublishedArticle(article.Id.Value),
+            TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Id.ShouldBe(article.Id.Value);
@@ -94,7 +102,9 @@ public class ArticleQueriesTests
     {
         var draft = Draft("Printer drivers", "Not ready yet.", Now);
 
-        var result = await new GetPublishedArticleHandler(articles).HandleAsync(new GetPublishedArticle(draft.Id.Value), TestContext.Current.CancellationToken);
+        var result = await new GetPublishedArticleHandler(articles).HandleAsync(
+            new GetPublishedArticle(draft.Id.Value),
+            TestContext.Current.CancellationToken);
 
         result.Error.Code.ShouldBe("knowledge.article-not-found");
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -120,7 +130,9 @@ public class ArticleQueriesTests
         var handler = new GetArticleHandler(articles);
 
         var found = await handler.HandleAsync(new GetArticle(draft.Id.Value), TestContext.Current.CancellationToken);
-        var missing = await handler.HandleAsync(new GetArticle(Guid.CreateVersion7()), TestContext.Current.CancellationToken);
+        var missing = await handler.HandleAsync(
+            new GetArticle(Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken);
 
         found.Value.State.ShouldBe("Draft");
         found.Value.Body.ShouldBe("Not ready yet.");
@@ -132,16 +144,25 @@ public class ArticleQueriesTests
     public async Task A_sort_field_the_query_does_not_declare_is_refused()
     {
         var handle = () => new SearchArticlesHandler(articles).HandleAsync(
-            new SearchArticles(string.Empty, Page.First, PageSize.Default, new Sorting<ArticleSortField>((ArticleSortField)99, SortDirection.Ascending)),
+            new SearchArticles(
+                string.Empty,
+                Page.First,
+                PageSize.Default,
+                new Sorting<ArticleSortField>((ArticleSortField)99, SortDirection.Ascending)),
             TestContext.Current.CancellationToken);
 
         await Should.ThrowAsync<GuardException>(handle);
     }
 
     private Task<Result<PagedResult<Application.DTOs.ArticleSummaryDto>, ApiError>> Search(string term) =>
-        new SearchArticlesHandler(articles).HandleAsync(new SearchArticles(term, Page.First, PageSize.Default, SearchArticles.LatestFirst), TestContext.Current.CancellationToken);
+        new SearchArticlesHandler(articles).HandleAsync(
+            new SearchArticles(term, Page.First, PageSize.Default, SearchArticles.LatestFirst),
+            TestContext.Current.CancellationToken);
 
-    private Article Published(string title, string body, DateTimeOffset at)
+    private Article Published(
+        string title,
+        string body,
+        DateTimeOffset at)
     {
         var article = Article.Write(ArticleId.New(), title, body, at).Value;
         article.Publish(at);
@@ -150,7 +171,10 @@ public class ArticleQueriesTests
         return article;
     }
 
-    private Article Draft(string title, string body, DateTimeOffset at)
+    private Article Draft(
+        string title,
+        string body,
+        DateTimeOffset at)
     {
         var article = Article.Write(ArticleId.New(), title, body, at).Value;
         articles.Add(article);

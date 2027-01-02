@@ -1,0 +1,61 @@
+namespace FabricPilot.Architecture.Tests.Rules;
+
+/// <summary>
+/// A rule whose assembly was renamed or whose folder moved finds no violation in nothing and passes. This one names each
+/// rule that looks at nothing without saying why it may, and each that does not say what it looks at.
+/// </summary>
+public sealed class EveryRuleLooksAtSomething : IArchitectureRule
+{
+    public string Description => "Every architecture rule declares its scope, and the scope is not empty unless the rule says why it may be.";
+
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.Of("the rules", ArchitectureModel.Rules);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "tests/Architecture.Tests/Rules/PlantedRuleOfNothing.cs",
+        """
+        using System.Collections.Generic;
+
+        namespace FabricPilot.Architecture.Tests.Rules;
+
+        public sealed class PlantedRuleOfNothing : IArchitectureRule
+        {
+            public string Description => "Finds nothing.";
+
+            public RuleScope Scope(ArchitectureModel model) => RuleScope.Of("the planets", new List<string>());
+
+            public IEnumerable<string> Violations(ArchitectureModel model) => [];
+        }
+        """);
+
+    public IEnumerable<string> Violations(ArchitectureModel model)
+    {
+        Ensure.That(model).IsNotNull();
+
+        return model.DeclaredRules
+            .Select(rule => (Rule: rule.GetType().Name, Problem: Problem(rule, model)))
+            .Where(scope => scope.Problem is not null)
+            .Select(scope => $"{scope.Rule} {scope.Problem}");
+    }
+
+    /// <summary>
+    /// A scope that throws is a finding of its rule like an empty one, not the end of the run: a folder it reads may be
+    /// gone. The project's own path is left out of the message, which is then the same on every machine.
+    /// </summary>
+    private static string? Problem(
+        IArchitectureRule rule,
+        ArchitectureModel model)
+    {
+        try
+        {
+            return rule.Scope(model).Problem;
+        }
+        catch (Exception exception)
+        {
+            var reason = exception.GetBaseException()
+                .Message
+                .ReplaceLineEndings(" ")
+                .Replace(model.Root + Path.DirectorySeparatorChar, string.Empty, StringComparison.Ordinal);
+            return $"has a scope that could not be read: {reason}";
+        }
+    }
+}

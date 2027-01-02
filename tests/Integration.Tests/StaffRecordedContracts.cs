@@ -11,13 +11,25 @@ public static class StaffRecordedContracts
     public static string For(string tenant) => $"/contracts/contracts/{tenant}";
 
     /// <summary>Records the contract for the tenant as <c>staff</c> and answers its id.</summary>
-    public static async Task<Guid> RecordAsync(AspireFixture aspire, string tenant, string product, DateOnly startsOn, DateOnly endsOn, bool renews, CancellationToken cancellationToken)
+    public static async Task<Guid> RecordAsync(
+        AspireFixture aspire,
+        string tenant,
+        string product,
+        DateOnly startsOn,
+        DateOnly endsOn,
+        bool renews,
+        CancellationToken cancellationToken)
     {
         Ensure.That(aspire).IsNotNull();
 
         using var staff = await aspire.CreateHostClientAsync("staff");
-        using var response = await staff.PostAsJsonAsync(new Uri(For(tenant), UriKind.Relative), new { product, startsOn, endsOn, renews }, cancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(cancellationToken));
+        using var response = await staff.PostAsJsonAsync(
+            new Uri(For(tenant), UriKind.Relative),
+            new { product, startsOn, endsOn, renews },
+            cancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await response.Content.ReadAsStringAsync(cancellationToken));
         return JsonSerializer.Deserialize<Guid>(await response.Content.ReadAsStringAsync(cancellationToken));
     }
 }

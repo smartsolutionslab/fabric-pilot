@@ -9,7 +9,10 @@ public sealed class InvoiceLine
 
     public const decimal MaximumUnitPrice = 9_999_999.99m;
 
-    private InvoiceLine(string description, int quantity, decimal unitPrice)
+    private InvoiceLine(
+        string description,
+        int quantity,
+        decimal unitPrice)
     {
         Description = description;
         Quantity = quantity;
@@ -28,7 +31,10 @@ public sealed class InvoiceLine
     /// <summary>The quantity times the unit price; exact, since the price is in whole cents.</summary>
     public decimal Amount => Quantity * UnitPrice;
 
-    public static Result<InvoiceLine, InvoiceError> Describe(string description, int quantity, decimal unitPrice)
+    public static Result<InvoiceLine, InvoiceError> Describe(
+        string description,
+        int quantity,
+        decimal unitPrice)
     {
         Ensure.That(description).IsNotNull();
 

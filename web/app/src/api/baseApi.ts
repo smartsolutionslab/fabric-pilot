@@ -2,10 +2,13 @@ import {
   type BaseQueryFn,
   createApi,
   type FetchArgs,
-  type FetchBaseQueryError,
   fetchBaseQuery,
+  type FetchBaseQueryError,
+  type FetchBaseQueryMeta,
 } from '@reduxjs/toolkit/query/react';
+import { httpStatus } from './httpStatus';
 import { accessToken } from '@/auth/accessToken';
+import { reauthorize } from '@/auth/reauthorize';
 import openApi from '../../openapi.json';
 
 /** Sets what every request carries. */
@@ -86,12 +89,42 @@ export async function readResponse(response: Response): Promise<unknown> {
 
 const fetchFromHost = fetchBaseQuery({ baseUrl: '/api', prepareHeaders, responseHandler: readResponse });
 
+type BaseQuery = BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError, object, FetchBaseQueryMeta>;
+
 // Typed with fetchBaseQuery's own error, so a hook's error carries the HTTP status (useCanManage reads a 403 from it).
-const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = (args, api, extraOptions) =>
+const baseQuery: BaseQuery = (args, api, extraOptions) =>
   fetchFromHost(typeof args === 'string' ? args : { ...args, body: requestBody(args) }, api, extraOptions);
+
+/**
+ * Whether another request renewed the token while the one sent with these headers was under way; false when the base
+ * query does not say what it sent.
+ */
+function renewedSince(sent: Headers | undefined) {
+  const current = prepareHeaders(new Headers()).get('Authorization');
+  return sent !== undefined && current !== null && current !== sent.get('Authorization');
+}
+
+/**
+ * Asks once more when the host answers 401 to a token that still looked valid here and the sign-in client renews it,
+ * and sends the user to sign in again when it cannot. One another request renewed meanwhile is not renewed again: that
+ * could fail and sign out a user whose token is valid.
+ */
+export function withReauthorization(send: BaseQuery): BaseQuery {
+  return async (args, api, extraOptions) => {
+    let result = await send(args, api, extraOptions);
+    const refused = httpStatus(result.error) === 401;
+    if (refused && (renewedSince(result.meta?.request.headers) || (await reauthorize.renew()))) {
+      result = await send(args, api, extraOptions);
+    }
+    if (httpStatus(result.error) === 401) {
+      reauthorize.signIn();
+    }
+    return result;
+  };
+}
 
 /** The API the generated endpoints (src/api/generated.ts) are injected into; /api reaches the host. */
 export const baseApi = createApi({
-  baseQuery,
+  baseQuery: withReauthorization(baseQuery),
   endpoints: () => ({}),
 });

@@ -8,10 +8,14 @@ namespace FabricPilot.Modules.Identity.Application.Commands.InviteTenantAdmin;
 /// Staff belong to no tenant, so the tenant is the route's (docs/adr, staff write for a named tenant); it opens no
 /// tenant scope and touches no table.
 /// </summary>
-public sealed class InviteTenantAdminHandler(ITenantUserDirectory directory, ILogger<InviteTenantAdminHandler> logger)
+public sealed class InviteTenantAdminHandler(
+    ITenantUserDirectory directory,
+    ILogger<InviteTenantAdminHandler> logger)
     : ICommandHandler<InviteTenantAdmin, Result<Guid, ApiError>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(InviteTenantAdmin command, CancellationToken cancellationToken)
+    public async Task<Result<Guid, ApiError>> HandleAsync(
+        InviteTenantAdmin command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -23,11 +27,15 @@ public sealed class InviteTenantAdminHandler(ITenantUserDirectory directory, ILo
         }
 
         var user = NewTenantUser.Create(email, firstName, lastName);
-        if (user.IsFailure)
-        {
-            return Failure(IdentityFailures.From(user.Error));
-        }
+        if (user.IsFailure) return Failure(IdentityFailures.From(user.Error));
 
-        return await TenantUserInvitation.InviteAsync(directory, logger, group.Value, user.Value, TenantRole.CustomerAdmin, caller, cancellationToken);
+        return await TenantUserInvitation.InviteAsync(
+            directory,
+            logger,
+            group.Value,
+            user.Value,
+            TenantRole.CustomerAdmin,
+            caller,
+            cancellationToken);
     }
 }

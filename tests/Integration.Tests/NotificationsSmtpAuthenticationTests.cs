@@ -1,19 +1,19 @@
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Aspire.Hosting.Testing;
-using FabricPilot.Modules.Notifications.Application;
-using FabricPilot.Modules.Notifications.Infrastructure.Email;
+using FabricPilot.BuildingBlocks.Email;
 using MailKit.Security;
 using Microsoft.Extensions.Configuration;
 
 namespace FabricPilot.Integration.Tests;
 
 /// <summary>
-/// The notifications module's e-mail through an SMTP server that takes mail only from a signed-in client, as Azure
+/// E-mail through an SMTP server that takes mail only from a signed-in client, as Azure
 /// Communication Services' and most providers' do: the fixture's authenticating Mailpit. The sender is configured as the
 /// host is, through <see cref="SmtpSettings.From"/>. A send that fails throws, and the consumer gives its claim back and
 /// throws too, so the event is retried and then dead-lettered like any other failed delivery.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class NotificationsSmtpAuthenticationTests(AspireFixture aspire)
 {
     [Fact]
@@ -23,7 +23,9 @@ public class NotificationsSmtpAuthenticationTests(AspireFixture aspire)
         var subject = $"Signed in {Guid.CreateVersion7()}";
 
         await Sender(AspireFixture.SmtpUserName, AspireFixture.SmtpPassword)
-            .SendAsync(new EmailMessage("customer@example.com", subject, "Sent by a signed-in client."), cancellationToken);
+            .SendAsync(
+                new EmailMessage("customer@example.com", subject, "Sent by a signed-in client."),
+                cancellationToken);
 
         (await CaughtAsync(subject, cancellationToken)).ShouldBe(1);
     }
@@ -40,28 +42,40 @@ public class NotificationsSmtpAuthenticationTests(AspireFixture aspire)
         (await CaughtAsync(subject, cancellationToken)).ShouldBe(0);
     }
 
-    private MailKitEmailSender Sender(string userName, string password)
+    private MailKitEmailSender Sender(
+        string userName,
+        string password)
     {
         var smtp = aspire.App.GetEndpoint(AspireFixture.AuthenticatingSmtp, "smtp");
+        Dictionary<string, string?> settings = new()
+        {
+            ["ConnectionStrings:mail"] = $"smtp://{smtp.Host}:{smtp.Port}",
+            ["Notifications:SenderAddress"] = "noreply@example.com",
+            ["Notifications:AllowUnencryptedSmtp"] = "true",
+            ["Notifications:SmtpUserName"] = userName,
+            ["Notifications:SmtpPassword"] = password,
+        };
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:mail"] = $"smtp://{smtp.Host}:{smtp.Port}",
-                ["Notifications:SenderAddress"] = "noreply@example.com",
-                ["Notifications:AllowUnencryptedSmtp"] = "true",
-                ["Notifications:SmtpUserName"] = userName,
-                ["Notifications:SmtpPassword"] = password,
-            })
+            .AddInMemoryCollection(settings)
             .Build();
         return new MailKitEmailSender(SmtpSettings.From(configuration));
     }
 
     /// <summary>How many messages the authenticating Mailpit caught with this subject, through its API.</summary>
-    private async Task<int> CaughtAsync(string subject, CancellationToken cancellationToken)
+    private async Task<int> CaughtAsync(
+        string subject,
+        CancellationToken cancellationToken)
     {
-        using var mailpit = new HttpClient { BaseAddress = aspire.App.GetEndpoint(AspireFixture.AuthenticatingSmtp, "http") };
+        using var mailpit = new HttpClient
+        {
+            BaseAddress = aspire.App.GetEndpoint(
+            AspireFixture.AuthenticatingSmtp,
+            "http")
+        };
         var query = Uri.EscapeDataString($"subject:\"{subject}\"");
-        var found = await mailpit.GetFromJsonAsync<JsonObject>(new Uri($"/api/v1/search?query={query}", UriKind.Relative), cancellationToken);
+        var found = await mailpit.GetFromJsonAsync<JsonObject>(
+            new Uri($"/api/v1/search?query={query}", UriKind.Relative),
+            cancellationToken);
         return found!["messages"]!.AsArray().Count;
     }
 }

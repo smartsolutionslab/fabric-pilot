@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace FabricPilot.Architecture.Tests.Rules;
@@ -19,45 +17,35 @@ public sealed class EveryEndpointDeclaresItsAuthorization : IArchitectureRule
 {
     public string Description => "Every endpoint of the host requires authorization or is mapped with AllowAnonymous().";
 
+    public RuleScope Scope(ArchitectureModel model) => MappedHosts.EndpointsOf(model, EntryPoints);
+
+    private static IReadOnlyList<Type> EntryPoints => [typeof(Program)];
+
+    public RuleProbe Probe => RuleProbe.Mapping(endpoints => endpoints.MapGet("/planted", () => "planted"));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        return [.. Undeclared(Environments.Development)
-            .Concat(Undeclared(Environments.Production))
+        return [.. Undeclared(model, Environments.Development)
+            .Concat(Undeclared(model, Environments.Production))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
     }
 
-    private static List<string> Undeclared(string environment)
-    {
-        using var host = new MappedHost(environment);
-        return [.. host.Services.GetRequiredService<EndpointDataSource>().Endpoints
+    private static IEnumerable<string> Undeclared(
+        ArchitectureModel model,
+        string environment) =>
+        model.HostsOf(EntryPoints, environment)
+            .SelectMany(services => services.GetRequiredService<EndpointDataSource>().Endpoints)
             .OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null && endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count == 0)
-            .Select(endpoint => $"{Name(endpoint)} is mapped with neither RequireAuthorization() nor AllowAnonymous().")];
-    }
+            .Select(endpoint => $"{Name(endpoint)} is mapped with neither RequireAuthorization() nor AllowAnonymous().");
 
     private static string Name(RouteEndpoint endpoint)
     {
         var methods = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [];
         var route = "/" + endpoint.RoutePattern.RawText?.TrimStart('/');
         return methods.Count == 0 ? route : $"{string.Join(',', methods)} {route}";
-    }
-
-    /// <summary>
-    /// The host with every endpoint mapped but nothing started: no hosted service runs, so the configuration Aspire
-    /// would provide only has to be present, never reachable.
-    /// </summary>
-    private sealed class MappedHost(string environment) : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment(environment);
-            builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", "amqp://localhost");
-            builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
-        }
     }
 }

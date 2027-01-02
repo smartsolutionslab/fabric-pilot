@@ -53,7 +53,9 @@ public class ArticleChunksTests
     {
         // Paragraphs that just miss packing together: each chunk holds one of them.
         var pair = $"{new string('a', ArticleChunks.MaximumLength - 2)}\n\nb\n\n";
-        var body = string.Concat(Enumerable.Repeat(pair, (Article.MaximumBodyLength / pair.Length) + 1))[..Article.MaximumBodyLength];
+        var body = string.Concat(Enumerable.Repeat(
+            pair,
+            (Article.MaximumBodyLength / pair.Length) + 1))[..Article.MaximumBodyLength];
 
         ArticleChunks.Of("Title", body).Count.ShouldBeLessThanOrEqualTo(ArticleChunks.MaximumCount);
     }

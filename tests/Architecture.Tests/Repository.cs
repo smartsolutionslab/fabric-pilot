@@ -1,0 +1,43 @@
+namespace FabricPilot.Architecture.Tests;
+
+/// <summary>
+/// The project's root: the directory above the test output that holds build.proj. Every rule that reads the project's
+/// files starts from it, so the lookup is written once, as is which folders are modules.
+/// </summary>
+public static class Repository
+{
+    private static readonly Lazy<string> Found = new(Find);
+
+    /// <summary>The absolute path of the project root, looked up once per test run.</summary>
+    public static string Root => Found.Value;
+
+    /// <summary>The modules by name: every folder of src/Modules that holds a project, in ordinal order.</summary>
+    public static IReadOnlyList<string> Modules => ModulesUnder(Root);
+
+    /// <summary>The project files under a module's folder, relative to <see cref="Root"/> with <c>/</c>, in ordinal order.</summary>
+    public static IEnumerable<string> ProjectsOf(string module) =>
+        Directory.EnumerateFiles(
+            Path.Combine(Root, "src", "Modules", module),
+            "*.csproj",
+            SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(Root, path).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal);
+
+    /// <summary>The modules under <paramref name="root"/>, as <see cref="Modules"/> has them: the project's, or a probe's.</summary>
+    internal static IReadOnlyList<string> ModulesUnder(string root) =>
+        [.. Directory.EnumerateDirectories(Path.Combine(root, "src", "Modules"))
+            .Where(folder => Directory.EnumerateFiles(folder, "*.csproj", SearchOption.AllDirectories).Any())
+            .Select(folder => Path.GetFileName(folder))
+            .Order(StringComparer.Ordinal)];
+
+    private static string Find()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
+    }
+}

@@ -17,7 +17,9 @@ public sealed class TicketsEventPublisher : IAsyncDisposable
 
     private TicketsEventPublisher(IHost host) => this.host = host;
 
-    public static async Task<TicketsEventPublisher> StartAsync(string brokerConnectionString, CancellationToken cancellationToken)
+    public static async Task<TicketsEventPublisher> StartAsync(
+        string brokerConnectionString,
+        CancellationToken cancellationToken)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddWolverine(options =>

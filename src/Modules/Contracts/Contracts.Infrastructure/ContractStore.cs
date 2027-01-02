@@ -13,7 +13,11 @@ public sealed class ContractStore(ContractsDbContext context) : IContractStore
     /// <summary>Saving stamps the row with the current tenant.</summary>
     public void Add(Contract contract) => context.Add(contract);
 
-    public async Task<PagedResult<ContractSummaryDto>> ListAsync(Sorting<ContractSortField> sorting, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<PagedResult<ContractSummaryDto>> ListAsync(
+        Sorting<ContractSortField> sorting,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(sorting).IsNotNull();
         Ensure.That(page).IsNotNull();
@@ -31,7 +35,11 @@ public sealed class ContractStore(ContractsDbContext context) : IContractStore
     }
 
     /// <summary>Inside <c>AcrossTenants()</c> the query filter lets every tenant's rows through.</summary>
-    public async Task<PagedResult<ContractSummaryDto>> ListUpForRenewalAsync(DateOnly today, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<PagedResult<ContractSummaryDto>> ListUpForRenewalAsync(
+        DateOnly today,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();

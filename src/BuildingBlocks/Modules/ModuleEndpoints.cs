@@ -5,13 +5,18 @@ namespace FabricPilot.BuildingBlocks.Modules;
 
 public static class ModuleEndpoints
 {
-    /// <summary>Maps one module's endpoints into the route group the module was given.</summary>
-    public static RouteGroupBuilder MapModuleEndpoints<TModule>(this RouteGroupBuilder group)
-        where TModule : IModule
+    extension(RouteGroupBuilder group)
     {
-        Ensure.That(group).IsNotNull();
-        group.RequireAuthorization();
-        group.MapEndpointsIn(typeof(TModule).Assembly);
-        return group;
+        /// <summary>Maps one module's endpoints into the route group the module was given.</summary>
+        public RouteGroupBuilder MapModuleEndpoints<TModule>()
+            where TModule : IModule
+        {
+            Ensure.That(group).IsNotNull();
+
+            group.WithMetadata(new MappedByModule(typeof(TModule).Assembly));
+            group.RequireAuthorization().RequireAPerson();
+            group.MapEndpointsIn(typeof(TModule).Assembly);
+            return group;
+        }
     }
 }

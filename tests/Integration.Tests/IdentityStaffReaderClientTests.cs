@@ -15,6 +15,7 @@ namespace FabricPilot.Integration.Tests;
 /// view-realm. So the client holds query-users and view-realm, both read-only, and the write client keeps manage-users
 /// alone (docs/adr/0053).
 /// </summary>
+[Trait("Module", "Identity")]
 public class IdentityStaffReaderClientTests(AspireFixture aspire)
 {
     private const string Realm = "/admin/realms/fabric-pilot";
@@ -26,7 +27,9 @@ public class IdentityStaffReaderClientTests(AspireFixture aspire)
     [Fact]
     public async Task The_staff_reader_service_account_holds_query_users_and_view_realm_and_no_other_realm_management_role()
     {
-        var roles = await realm.ServiceAccountAdminRolesAsync("fabric-pilot-staff-reader", TestContext.Current.CancellationToken);
+        var roles = await realm.ServiceAccountAdminRolesAsync(
+            "fabric-pilot-staff-reader",
+            TestContext.Current.CancellationToken);
 
         roles.ShouldBe(["query-users", "view-realm"]);
     }
@@ -43,7 +46,10 @@ public class IdentityStaffReaderClientTests(AspireFixture aspire)
     public async Task The_staff_reader_lists_the_staff_roles_members()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        using var reader = await ClientAsync("fabric-pilot-staff-reader", await StaffReaderSecretAsync(cancellationToken), cancellationToken);
+        using var reader = await ClientAsync(
+            "fabric-pilot-staff-reader",
+            await StaffReaderSecretAsync(cancellationToken),
+            cancellationToken);
 
         using var response = await reader.GetAsync(new Uri(StaffMembers, UriKind.Relative), cancellationToken);
 
@@ -54,10 +60,16 @@ public class IdentityStaffReaderClientTests(AspireFixture aspire)
     public async Task The_staff_reader_cannot_create_a_user()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        using var reader = await ClientAsync("fabric-pilot-staff-reader", await StaffReaderSecretAsync(cancellationToken), cancellationToken);
+        using var reader = await ClientAsync(
+            "fabric-pilot-staff-reader",
+            await StaffReaderSecretAsync(cancellationToken),
+            cancellationToken);
         var email = $"reader-{Guid.CreateVersion7():N}@example.com";
 
-        using var response = await reader.PostAsJsonAsync(new Uri($"{Realm}/users", UriKind.Relative), new { username = email, email, enabled = true }, cancellationToken);
+        using var response = await reader.PostAsJsonAsync(
+            new Uri($"{Realm}/users", UriKind.Relative),
+            new { username = email, email, enabled = true },
+            cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -72,15 +84,31 @@ public class IdentityStaffReaderClientTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var admin = await realm.AdminAsync(cancellationToken);
         var clientId = $"spike-{Guid.CreateVersion7():N}";
-        using var created = await admin.PostAsJsonAsync(new Uri($"{Realm}/clients", UriKind.Relative), new { clientId, publicClient = false, secret = "spike", serviceAccountsEnabled = true, standardFlowEnabled = false }, cancellationToken);
+        using var created = await admin.PostAsJsonAsync(
+            new Uri($"{Realm}/clients", UriKind.Relative),
+            new { clientId, publicClient = false, secret = "spike", serviceAccountsEnabled = true, standardFlowEnabled = false },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var client = (await admin.GetFromJsonAsync<Client[]>(new Uri($"{Realm}/clients?clientId={clientId}", UriKind.Relative), cancellationToken))!.Single();
+        var client = (await admin.GetFromJsonAsync<Client[]>(
+            new Uri($"{Realm}/clients?clientId={clientId}", UriKind.Relative),
+            cancellationToken))!.Single();
         try
         {
-            var serviceAccount = await admin.GetFromJsonAsync<Client>(new Uri($"{Realm}/clients/{client.Id}/service-account-user", UriKind.Relative), cancellationToken);
-            var realmManagement = (await admin.GetFromJsonAsync<Client[]>(new Uri($"{Realm}/clients?clientId=realm-management", UriKind.Relative), cancellationToken))!.Single();
-            var granted = await admin.GetFromJsonAsync<Role>(new Uri($"{Realm}/clients/{realmManagement.Id}/roles/{role}", UriKind.Relative), cancellationToken);
-            using var mapped = await admin.PostAsJsonAsync(new Uri($"{Realm}/users/{serviceAccount!.Id}/role-mappings/clients/{realmManagement.Id}", UriKind.Relative), new[] { granted }, cancellationToken);
+            var serviceAccount = await admin.GetFromJsonAsync<Client>(
+                new Uri($"{Realm}/clients/{client.Id}/service-account-user", UriKind.Relative),
+                cancellationToken);
+            var realmManagement = (await admin.GetFromJsonAsync<Client[]>(
+                new Uri($"{Realm}/clients?clientId=realm-management", UriKind.Relative),
+                cancellationToken))!.Single();
+            var granted = await admin.GetFromJsonAsync<Role>(
+                new Uri($"{Realm}/clients/{realmManagement.Id}/roles/{role}", UriKind.Relative),
+                cancellationToken);
+            using var mapped = await admin.PostAsJsonAsync(
+                new Uri(
+                    $"{Realm}/users/{serviceAccount!.Id}/role-mappings/clients/{realmManagement.Id}",
+                    UriKind.Relative),
+                new[] { granted },
+                cancellationToken);
             mapped.StatusCode.ShouldBe(HttpStatusCode.NoContent);
             using var spike = await ClientAsync(clientId, "spike", cancellationToken);
 
@@ -90,7 +118,9 @@ public class IdentityStaffReaderClientTests(AspireFixture aspire)
         }
         finally
         {
-            using var deleted = await admin.DeleteAsync(new Uri($"{Realm}/clients/{client.Id}", UriKind.Relative), cancellationToken);
+            using var deleted = await admin.DeleteAsync(
+                new Uri($"{Realm}/clients/{client.Id}", UriKind.Relative),
+                cancellationToken);
         }
     }
 
@@ -101,11 +131,17 @@ public class IdentityStaffReaderClientTests(AspireFixture aspire)
     }
 
     /// <summary>An HttpClient calling Keycloak with the client's service-account token.</summary>
-    private async Task<HttpClient> ClientAsync(string clientId, string secret, CancellationToken cancellationToken)
+    private async Task<HttpClient> ClientAsync(
+        string clientId,
+        string secret,
+        CancellationToken cancellationToken)
     {
         var client = new HttpClient { BaseAddress = aspire.App.GetEndpoint("keycloak", "http") };
         using var form = new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_type"] = "client_credentials", ["client_id"] = clientId, ["client_secret"] = secret });
-        using var minted = await client.PostAsync(new Uri("/realms/fabric-pilot/protocol/openid-connect/token", UriKind.Relative), form, cancellationToken);
+        using var minted = await client.PostAsync(
+            new Uri("/realms/fabric-pilot/protocol/openid-connect/token", UriKind.Relative),
+            form,
+            cancellationToken);
         minted.EnsureSuccessStatusCode();
         var token = await minted.Content.ReadFromJsonAsync<Token>(cancellationToken);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token!.AccessToken);
@@ -114,7 +150,9 @@ public class IdentityStaffReaderClientTests(AspireFixture aspire)
 
     private sealed record Client(string Id);
 
-    private sealed record Role(string Id, string Name);
+    private sealed record Role(
+        string Id,
+        string Name);
 
     private sealed record Token([property: JsonPropertyName("access_token")] string AccessToken);
 }

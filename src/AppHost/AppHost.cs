@@ -7,7 +7,7 @@ var postgres = builder.AddPostgres("postgres")
 var database = postgres
     .WithVolume(VolumeNameGenerator.Generate(postgres, "data"), "/var/lib/postgresql")
     .AddDatabase("database");
-var migrations = builder.AddProject<Projects.MigrationRunner>("migrations")
+var migrations = builder.AddDotnetProject("migrations", "../MigrationRunner/MigrationRunner.csproj")
     .WithReference(database)
     .WaitFor(database);
 // Tenancy, a tenant column: the tenants staff may write for, given to the host. The identity provider's local users
@@ -16,15 +16,23 @@ string[] tenants = ["tenant-a", "tenant-b"];
 
 // Keycloak runs as a plain container, development only (see docs/adr). Its administrator is "admin", with a password
 // Aspire generates once and keeps in the AppHost's user secrets; the realm in ./realms is imported on first start.
-var keycloakPassword = builder.AddResource(ParameterResourceBuilderExtensions.CreateDefaultPasswordParameter(builder, "keycloak-password"));
+var keycloakPassword = builder.AddResource(ParameterResourceBuilderExtensions.CreateDefaultPasswordParameter(
+    builder,
+    "keycloak-password"));
 // The identity module's confidential client, fabric-pilot-user-admin, manages a tenant's users through the admin API. Its
 // secret is generated once like the password above, kept in the AppHost's user secrets, and substituted into the realm
 // import (${FABRIC_PILOT_USER_ADMIN_SECRET} in realm.json), so no secret is committed. Letters and digits only: the value
 // lands inside a JSON string. A deployment sets it from its secret store (infra/keycloak-user-admin.md).
-var userAdminSecret = builder.AddResource(ParameterResourceBuilderExtensions.CreateDefaultPasswordParameter(builder, "keycloak-user-admin-secret", special: false));
+var userAdminSecret = builder.AddResource(ParameterResourceBuilderExtensions.CreateDefaultPasswordParameter(
+    builder,
+    "keycloak-user-admin-secret",
+    special: false));
 // Its second, read-only client, fabric-pilot-staff-reader, lists the staff role's members for other modules (docs/adr/0053);
 // its secret is generated and substituted the same way (${FABRIC_PILOT_STAFF_READER_SECRET}).
-var staffReaderSecret = builder.AddResource(ParameterResourceBuilderExtensions.CreateDefaultPasswordParameter(builder, "keycloak-staff-reader-secret", special: false));
+var staffReaderSecret = builder.AddResource(ParameterResourceBuilderExtensions.CreateDefaultPasswordParameter(
+    builder,
+    "keycloak-staff-reader-secret",
+    special: false));
 var keycloak = builder.AddContainer("keycloak", "quay.io/keycloak/keycloak", "26.6")
     .WithArgs("start-dev", "--import-realm")
     .WithEnvironment("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
@@ -54,6 +62,8 @@ if (builder.ExecutionContext.IsRunMode)
 var blobs = builder.AddAzureStorage("storage")
     .RunAsEmulator(azurite => azurite.WithDataVolume())
     .AddBlobs("blobs");
+// The MigrationRunner moves blobs as well as rows: attachments stored before their names carried the tenant.
+migrations.WithReference(blobs).WaitFor(blobs);
 var messaging = builder.AddRabbitMQ("messaging")
     .WithManagementPlugin()
     .WithDataVolume();
@@ -65,9 +75,12 @@ var azureOpenAIDeployment = builder.AddParameter("azure-openai-deployment", "gpt
 var azureOpenAIApiKey = builder.AddParameter("azure-openai-api-key", secret: true);
 // The embedding deployment must name one in that resource: text-embedding-3-small (1536 dimensions) by default. A model
 // of another size needs vector tables of that size.
-var azureOpenAIEmbeddingDeployment = builder.AddParameter("azure-openai-embedding-deployment", "text-embedding-3-small", publishValueAsDefault: true);
+var azureOpenAIEmbeddingDeployment = builder.AddParameter(
+    "azure-openai-embedding-deployment",
+    "text-embedding-3-small",
+    publishValueAsDefault: true);
 
-var host = builder.AddProject<Projects.Host>("host")
+var host = builder.AddDotnetProject("host", "../Host/Host.csproj")
     .WithHttpHealthCheck("/health")
     .WaitForCompletion(migrations)
     .WithTenants(tenants)
@@ -75,7 +88,9 @@ var host = builder.AddProject<Projects.Host>("host")
     .WaitFor(database)
     .WithReference(keycloak.GetEndpoint("http"))
     .WaitFor(keycloak)
-    .WithEnvironment("Authentication__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/fabric-pilot"))
+    .WithEnvironment(
+        "Authentication__Authority",
+        ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/fabric-pilot"))
     .WithEnvironment("KeycloakAdmin__BaseAddress", keycloak.GetEndpoint("http"))
     .WithEnvironment("KeycloakAdmin__Realm", "fabric-pilot")
     .WithEnvironment("KeycloakAdmin__ClientId", "fabric-pilot-user-admin")
@@ -97,7 +112,9 @@ if (mailpit is not null)
     // catcher is allowed none. A deployment gives the host its own SMTP server as the connection string mail
     // (smtp:// for STARTTLS, smtps:// for TLS), and its sender as Notifications:SenderAddress.
     var smtp = mailpit.GetEndpoint("smtp");
-    host.WithEnvironment("ConnectionStrings__mail", ReferenceExpression.Create($"smtp://{smtp.Property(EndpointProperty.Host)}:{smtp.Property(EndpointProperty.Port)}"))
+    host.WithEnvironment(
+        "ConnectionStrings__mail",
+        ReferenceExpression.Create($"smtp://{smtp.Property(EndpointProperty.Host)}:{smtp.Property(EndpointProperty.Port)}"))
         .WithEnvironment("Notifications__SenderAddress", "noreply@example.com")
         .WithEnvironment("Notifications__AllowUnencryptedSmtp", "true")
         .WaitFor(mailpit);
@@ -120,6 +137,8 @@ builder.AddViteApp("web", "../../web/app")
     .WithReference(host)
     .WaitFor(host)
     .WaitFor(keycloak)
-    .WithEnvironment("VITE_OIDC_AUTHORITY", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/fabric-pilot"));
+    .WithEnvironment(
+        "VITE_OIDC_AUTHORITY",
+        ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/fabric-pilot"));
 
 builder.Build().Run();

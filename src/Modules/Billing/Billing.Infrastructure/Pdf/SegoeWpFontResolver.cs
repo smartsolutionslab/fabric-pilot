@@ -14,7 +14,10 @@ public sealed class SegoeWpFontResolver : IFontResolver
 
     private const string Bold = "segoe-wp-bold";
 
-    public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic) =>
+    public FontResolverInfo? ResolveTypeface(
+        string familyName,
+        bool bold,
+        bool italic) =>
         new(bold ? Bold : Regular);
 
     public byte[]? GetFont(string faceName) =>

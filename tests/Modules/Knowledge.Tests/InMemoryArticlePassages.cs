@@ -9,7 +9,10 @@ internal sealed class InMemoryArticlePassages : IArticlePassages
 
     public List<(string Question, int Count)> Searches { get; } = [];
 
-    public Task<IReadOnlyList<ArticlePassage>> NearestAsync(string question, int count, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ArticlePassage>> NearestAsync(
+        string question,
+        int count,
+        CancellationToken cancellationToken)
     {
         Searches.Add((question, count));
         return Task.FromResult<IReadOnlyList<ArticlePassage>>([.. Nearest.Take(count)]);

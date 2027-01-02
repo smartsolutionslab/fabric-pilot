@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using FabricPilot.BuildingBlocks.Identity;
 
 namespace FabricPilot.BuildingBlocks.Agents;
 
@@ -10,6 +11,7 @@ namespace FabricPilot.BuildingBlocks.Agents;
 /// what every endpoint that sends the request requires (<see cref="SendsRequest"/>), as if they had called it. The policy
 /// stays where the endpoint declares it; the tool reads it from the host's endpoint table.
 /// </summary>
+[ResolvesAtRunTime("a tool is called inside the request that runs the agent, whose services decide what its caller may do")]
 internal static class ToolAccess
 {
     /// <summary>Why the request may not be sent for this caller, or null when it may.</summary>
@@ -46,15 +48,20 @@ internal static class ToolAccess
                 continue;
             }
 
-            var policy = await AuthorizationPolicy.CombineAsync(policies, authorizeData, endpointPolicies) ?? await policies.GetFallbackPolicyAsync();
-            if (policy is null)
-            {
-                continue;
-            }
+            var policy = await AuthorizationPolicy.CombineAsync(
+                policies,
+                authorizeData,
+                endpointPolicies) ?? await policies.GetFallbackPolicyAsync();
+            if (policy is null) continue;
 
             var result = await authorization.AuthorizeAsync(context.User, context, policy);
             if (!result.Succeeded)
             {
+                if (result.Failure?.FailedRequirements.OfType<TokenNamesAPerson>().Any() == true)
+                {
+                    return $"{endpoint.DisplayName}, which sends {request.Name}, requires a signed-in person, and the caller's token names none.";
+                }
+
                 var named = authorizeData.Select(data => data.Policy).OfType<string>().ToList();
                 var requirement = named.Count == 0 ? "a signed-in user" : $"the policy {string.Join(" and ", named)}";
                 return $"{endpoint.DisplayName}, which sends {request.Name}, requires {requirement}, and the caller does not meet it.";

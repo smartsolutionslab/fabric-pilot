@@ -12,14 +12,19 @@ internal sealed class InMemoryArticleIndex(InMemoryArticleLocks locks) : IArticl
     /// <summary>Every write fails, as when the embeddings provider cannot be reached.</summary>
     public bool Unavailable { get; set; }
 
-    public Task IndexAsync(string key, string text, CancellationToken cancellationToken)
+    public Task IndexAsync(
+        string key,
+        string text,
+        CancellationToken cancellationToken)
     {
         Count();
         Chunks[key] = text;
         return Task.CompletedTask;
     }
 
-    public Task RemoveAsync(string key, CancellationToken cancellationToken)
+    public Task RemoveAsync(
+        string key,
+        CancellationToken cancellationToken)
     {
         Count();
         Chunks.Remove(key);
@@ -28,10 +33,7 @@ internal sealed class InMemoryArticleIndex(InMemoryArticleLocks locks) : IArticl
 
     private void Count()
     {
-        if (Unavailable)
-        {
-            throw new HttpRequestException("The embeddings provider cannot be reached.");
-        }
+        if (Unavailable) throw new HttpRequestException("The embeddings provider cannot be reached.");
 
         if (locks.Held == 0)
         {

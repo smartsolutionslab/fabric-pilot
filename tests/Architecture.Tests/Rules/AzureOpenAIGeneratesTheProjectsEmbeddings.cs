@@ -1,8 +1,9 @@
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FabricPilot.Architecture.Tests.Rules;
 
@@ -13,6 +14,8 @@ namespace FabricPilot.Architecture.Tests.Rules;
 /// and a host started without the endpoint or the key says which parameter is missing. The generator is resolved and
 /// inspected, never called. The host's <c>Program.cs</c> is parsed, not run, to find the registration: tests stand in
 /// for the generator, so without it code that takes one would pass its tests and fail in the host.
+/// The project's chat model is in the same resource, and the two share one OpenAI client, so a host holds one
+/// connection pipeline to it, not one each.
 /// </summary>
 public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRule
 {
@@ -28,12 +31,19 @@ public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRul
 
     public string Description => "The host calls AddAzureOpenAIEmbeddingGenerator, which registers the AppHost's Azure OpenAI embedding deployment behind logging and OpenTelemetry, against <endpoint>/openai/v1/, or against an endpoint ending in /v1 as is; a missing endpoint or key fails naming its parameter.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.Of("the host's program", model.Sources.Where(tree => tree.FilePath == HostProgram));
+
+    /// <summary>A host that logs nothing, whose generator UseLogging leaves without the logging it adds.</summary>
+    public RuleProbe Probe => RuleProbe.Configuring(services =>
+        services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         List<string> violations = [];
-        if (!HostRegistersTheGenerator())
+        if (!HostRegistersTheGenerator(model))
         {
             violations.Add($"{HostProgram} never calls {Registration}: the host has no IEmbeddingGenerator, and code that takes one fails to resolve.");
         }
@@ -42,7 +52,7 @@ public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRul
         {
             var settings = Settings();
             settings["AzureOpenAI:Endpoint"] = endpoint;
-            using var services = Services(settings);
+            using var services = Services(model, settings);
             var generator = services.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>();
             var metadata = generator.GetService<EmbeddingGeneratorMetadata>();
             if (metadata is not { DefaultModelId: Deployment } || metadata.ProviderUri != expected)
@@ -57,17 +67,29 @@ public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRul
             }
         }
 
+        using (var both = Services(model, Settings(), withChat: true))
+        {
+            var chat = both.GetRequiredService<IChatClient>().GetService<OpenAI.Chat.ChatClient>();
+            var embeddings = both.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>().GetService<OpenAI.Embeddings.EmbeddingClient>();
+            if (chat is null || embeddings is null || !ReferenceEquals(chat.Pipeline, embeddings.Pipeline))
+            {
+                violations.Add("The IChatClient and the IEmbeddingGenerator do not share one OpenAI client: each holds a pipeline of its own to the same Azure OpenAI resource.");
+            }
+        }
+
         foreach (var (missing, parameter) in new[] { ("AzureOpenAI:Endpoint", "azure-openai-endpoint"), ("AzureOpenAI:ApiKey", "azure-openai-api-key") })
         {
             var settings = Settings();
             settings.Remove(missing);
-            using var services = Services(settings);
+            using var services = Services(model, settings);
             try
             {
                 services.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>();
                 violations.Add($"Without {missing} the IEmbeddingGenerator still resolved; it must fail, naming the parameter {parameter}.");
             }
-            catch (InvalidOperationException exception) when (exception.Message.Contains(parameter, StringComparison.Ordinal))
+            catch (InvalidOperationException exception) when (exception.Message.Contains(
+                parameter,
+                StringComparison.Ordinal))
             {
             }
         }
@@ -76,34 +98,28 @@ public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRul
     }
 
     private static Dictionary<string, string?> Settings() =>
-        new() { ["AzureOpenAI:Endpoint"] = Endpoint, ["AzureOpenAI:EmbeddingDeployment"] = Deployment, ["AzureOpenAI:ApiKey"] = "not-a-real-key" };
+        new() { ["AzureOpenAI:Endpoint"] = Endpoint, ["AzureOpenAI:EmbeddingDeployment"] = Deployment, ["AzureOpenAI:Deployment"] = "gpt-5-mini", ["AzureOpenAI:ApiKey"] = "not-a-real-key" };
 
-    private static bool HostRegistersTheGenerator()
-    {
-        var program = Path.Combine(RepositoryRoot(), HostProgram);
-        return File.Exists(program)
-            && CSharpSyntaxTree.ParseText(File.ReadAllText(program)).GetRoot().DescendantNodes()
-                .OfType<InvocationExpressionSyntax>()
-                .Any(call => call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: Registration });
-    }
+    private static bool HostRegistersTheGenerator(ArchitectureModel model) =>
+        model.Sources
+            .Where(tree => tree.FilePath == HostProgram)
+            .SelectMany(tree => tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>())
+            .Any(call => call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: Registration });
 
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
-    }
-
-    private static ServiceProvider Services(Dictionary<string, string?> settings)
+    private static ServiceProvider Services(
+        ArchitectureModel model,
+        Dictionary<string, string?> settings,
+        bool withChat = false)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection().AddLogging();
+        if (withChat)
+        {
+            services.AddAzureOpenAIChatClient(configuration);
+        }
+
         services.AddAzureOpenAIEmbeddingGenerator(configuration);
+        model.Configure(services);
         return services.BuildServiceProvider();
     }
 }

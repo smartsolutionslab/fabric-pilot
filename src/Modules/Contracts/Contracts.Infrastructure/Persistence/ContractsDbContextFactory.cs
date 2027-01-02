@@ -12,7 +12,11 @@ public sealed class ContractsDbContextFactory : IDesignTimeDbContextFactory<Cont
         const string connectionString = "Server=localhost";
         const string schema = ContractsDbContext.Schema;
         var options = new DbContextOptionsBuilder<ContractsDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new ContractsDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new ContractsDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

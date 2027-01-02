@@ -4,25 +4,64 @@ namespace Microsoft.AspNetCore.Http;
 
 public static class ResultHttpExtensions
 {
-    /// <summary>200 with the value, or problem details carrying the error's status and code.</summary>
-    /// <remarks>The typed union tells the OpenAPI document what a success returns, so clients are generated with its type.</remarks>
-    public static Results<Ok<TValue>, ProblemHttpResult> ToHttpResult<TValue, TError>(this Result<TValue, TError> result)
-        where TValue : notnull
-        where TError : ApiError =>
-        result.ToHttpResult(value => TypedResults.Ok(value));
-
-    /// <summary>
-    /// The success answered as <paramref name="onSuccess"/> makes it (<c>201</c> with a location, a file), or the same
-    /// problem details as <see cref="ToHttpResult{TValue, TError}(Result{TValue, TError})"/>.
-    /// </summary>
-    public static Results<TSuccess, ProblemHttpResult> ToHttpResult<TValue, TError, TSuccess>(this Result<TValue, TError> result, Func<TValue, TSuccess> onSuccess)
+    extension<TValue, TError>(Result<TValue, TError> result)
         where TValue : notnull
         where TError : ApiError
-        where TSuccess : IResult =>
-        result.Match<Results<TSuccess, ProblemHttpResult>>(
-            value => onSuccess(value),
-            error => TypedResults.Problem(
-                title: error.Message,
-                statusCode: (int)error.Status,
-                extensions: new Dictionary<string, object?> { ["code"] = error.Code }));
+    {
+        /// <summary>200 with the value, or problem details carrying the error's status and code.</summary>
+        /// <remarks>The typed union tells the OpenAPI document what a success returns, so clients are generated with its type.</remarks>
+        public Results<Ok<TValue>, ProblemHttpResult> ToHttpResult() =>
+            result.Match<Results<Ok<TValue>, ProblemHttpResult>>(
+                value => TypedResults.Ok(value),
+                error => TypedResults.Problem(
+                    title: error.Message,
+                    statusCode: (int)error.Status,
+                    extensions: new Dictionary<string, object?> { ["code"] = error.Code }));
+
+        /// <summary>200 with what <paramref name="answer"/> makes of the value, or problem details carrying the error's status and code: a value object answers its raw value, which the OpenAPI document describes.</summary>
+        public Results<Ok<TAnswer>, ProblemHttpResult> ToHttpResult<TAnswer>(Func<TValue, TAnswer> answer)
+        {
+            Ensure.That(answer).IsNotNull();
+
+            return result.Match<Results<Ok<TAnswer>, ProblemHttpResult>>(
+                value => TypedResults.Ok(answer(value)),
+                error => TypedResults.Problem(
+                    title: error.Message,
+                    statusCode: (int)error.Status,
+                    extensions: new Dictionary<string, object?> { ["code"] = error.Code }));
+        }
+
+        /// <summary>201 with the value and its location, or problem details carrying the error's status and code: for a create.</summary>
+        public Results<Created<TValue>, ProblemHttpResult> ToCreatedHttpResult(Func<TValue, string> location)
+        {
+            Ensure.That(location).IsNotNull();
+
+            return result.Match<Results<Created<TValue>, ProblemHttpResult>>(
+                value => TypedResults.Created(location(value), value),
+                error => TypedResults.Problem(
+                    title: error.Message,
+                    statusCode: (int)error.Status,
+                    extensions: new Dictionary<string, object?> { ["code"] = error.Code }));
+        }
+
+        /// <summary>201 with what <paramref name="answer"/> makes of the value and its location, or problem details carrying the error's status and code: for a create that answers a value object.</summary>
+        public Results<Created<TAnswer>, ProblemHttpResult> ToCreatedHttpResult<TAnswer>(
+            Func<TValue, TAnswer> answer,
+            Func<TAnswer, string> location)
+        {
+            Ensure.That(answer).IsNotNull();
+            Ensure.That(location).IsNotNull();
+
+            return result.Match<Results<Created<TAnswer>, ProblemHttpResult>>(
+                value => CreatedAt(location, answer(value)),
+                error => TypedResults.Problem(
+                    title: error.Message,
+                    statusCode: (int)error.Status,
+                    extensions: new Dictionary<string, object?> { ["code"] = error.Code }));
+        }
+    }
+
+    private static Created<TAnswer> CreatedAt<TAnswer>(
+        Func<TAnswer, string> location,
+        TAnswer answer) => TypedResults.Created(location(answer), answer);
 }

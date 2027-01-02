@@ -7,5 +7,8 @@ namespace FabricPilot.Modules.Knowledge.Application;
 public interface IArticlePassages
 {
     /// <summary>At most <paramref name="count"/> passages of articles that are published now, nearest to the question first.</summary>
-    Task<IReadOnlyList<ArticlePassage>> NearestAsync(string question, int count, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ArticlePassage>> NearestAsync(
+        string question,
+        int count,
+        CancellationToken cancellationToken);
 }

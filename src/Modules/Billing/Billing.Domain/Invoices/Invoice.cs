@@ -13,7 +13,12 @@ public sealed partial class Invoice : AggregateRoot<InvoiceId>
 
     private readonly List<InvoiceLine> lines = [];
 
-    private Invoice(InvoiceId id, string number, DateOnly issuedOn, DateOnly dueOn, string currency)
+    private Invoice(
+        InvoiceId id,
+        string number,
+        DateOnly issuedOn,
+        DateOnly dueOn,
+        string currency)
         : base(id)
     {
         Number = number;
@@ -51,25 +56,13 @@ public sealed partial class Invoice : AggregateRoot<InvoiceId>
         Ensure.That(lines).IsNotNull();
 
         number = number.Trim();
-        if (!NumberPattern().IsMatch(number))
-        {
-            return Failure(InvoiceErrors.InvalidNumber(MaximumNumberLength));
-        }
+        if (!NumberPattern().IsMatch(number)) return Failure(InvoiceErrors.InvalidNumber(MaximumNumberLength));
 
-        if (!CurrencyPattern().IsMatch(currency))
-        {
-            return Failure(InvoiceErrors.InvalidCurrency(currency));
-        }
+        if (!CurrencyPattern().IsMatch(currency)) return Failure(InvoiceErrors.InvalidCurrency(currency));
 
-        if (dueOn < issuedOn)
-        {
-            return Failure(InvoiceErrors.DueBeforeIssued(issuedOn, dueOn));
-        }
+        if (dueOn < issuedOn) return Failure(InvoiceErrors.DueBeforeIssued(issuedOn, dueOn));
 
-        if (lines.Count is 0 or > MaximumLines)
-        {
-            return Failure(InvoiceErrors.InvalidLineCount(MaximumLines));
-        }
+        if (lines.Count is 0 or > MaximumLines) return Failure(InvoiceErrors.InvalidLineCount(MaximumLines));
 
         var invoice = new Invoice(id, number, issuedOn, dueOn, currency);
         // Copies, so the invoice owns its lines: the caller's may be given twice, or to another invoice too.

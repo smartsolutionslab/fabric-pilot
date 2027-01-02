@@ -4,6 +4,22 @@ public sealed class ErrorsAreSealedRecords : IArchitectureRule
 {
     public string Description => "Every error in a module derives from ApiError and is a sealed record.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedNotFound.cs",
+        """
+        using System.Net;
+        using FabricPilot.Kernel;
+
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public record PlantedNotFound() : ApiError(
+            "planted.not-found",
+            "Nothing is planted.",
+            HttpStatusCode.NotFound);
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

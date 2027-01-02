@@ -4,9 +4,17 @@ namespace FabricPilot.Modules.Identity.Application.DTOs;
 
 public static class TenantUserMappings
 {
-    public static TenantUserDto ToDto(this TenantUser user)
+    extension(TenantUser user)
     {
-        Ensure.That(user).IsNotNull();
-        return new TenantUserDto(user.Id.Value, user.Email, user.FirstName, user.LastName, [.. user.TenantRoles.Select(role => role.Name)]);
+        public TenantUserDto ToDto()
+        {
+            Ensure.That(user).IsNotNull();
+            return new TenantUserDto(
+                user.Id.Value,
+                user.Email,
+                user.FirstName,
+                user.LastName,
+                [.. user.TenantRoles.Select(role => role.Name)]);
+        }
     }
 }

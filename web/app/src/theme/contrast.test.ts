@@ -1,0 +1,305 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import tailwind from 'tailwindcss/colors';
+import { expect, test } from 'vitest';
+
+// Read from disk, relative to web/app where Vitest runs: Vitest hands a test a stylesheet empty, even with ?raw.
+const styles = readFileSync('src/index.css', 'utf8');
+
+// jsdom computes no colours, so axe cannot judge contrast in a component test: this test reads both palettes of
+// src/index.css instead and checks each text colour the components put on a background against WCAG AA (4.5:1).
+const pairs = [
+  ['foreground', 'background'],
+  ['card-foreground', 'card'],
+  ['popover-foreground', 'popover'],
+  ['primary-foreground', 'primary'],
+  // The button's link variant: the primary colour as text on the page.
+  ['primary', 'background'],
+  ['secondary-foreground', 'secondary'],
+  ['accent-foreground', 'accent'],
+  ['muted-foreground', 'background'],
+  ['muted-foreground', 'card'],
+  ['destructive', 'background'],
+  ['sidebar-foreground', 'sidebar'],
+  ['sidebar-primary-foreground', 'sidebar-primary'],
+  ['sidebar-accent-foreground', 'sidebar-accent'],
+] as const;
+
+// The frosted surfaces (the header, the sidebar, dialogs and the command palette) are translucent: their colour depends
+// on what is behind them, which the page's content decides. So their text is checked over any backdrop. Browsers blend
+// each sRGB channel, so over any backdrop such a surface's luminance lies between its luminance over black and over
+// white, and a backdrop blur only averages what is behind it, which stays in between. A text's contrast is lowest at
+// one of those two ends, or 1:1 where its own luminance lies between them: those are the worst backdrops.
+const glassPairs = [
+  // The header's text and a dialog's.
+  ['foreground', 'glass'],
+  // The breadcrumbs, a dialog's description and the command palette's headings.
+  ['muted-foreground', 'glass'],
+  // The command palette's pages.
+  ['popover-foreground', 'glass'],
+  ['sidebar-foreground', 'sidebar-glass'],
+] as const;
+
+const backdrops = [
+  // Black: every channel 0.
+  0,
+  // White: every channel 1.
+  1,
+] as const;
+
+/** The variables of a top-level rule of a stylesheet: :root holds the light palette, .dark the dark one. */
+function variables(stylesheet: string, file: string, selector: string): Map<string, string> {
+  const block = new RegExp(`^${selector.replace('.', '\\.')} \\{([^}]*)\\}`, 'm').exec(stylesheet)?.[1];
+  if (block === undefined) {
+    throw new Error(`${file} has no top-level ${selector} block.`);
+  }
+
+  return new Map(
+    [...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name = '', value = '']) => [name, value.trim()]),
+  );
+}
+
+/** An oklch() colour as sRGB channels from 0 to 1, through OKLab, clipped to the gamut, and its alpha. */
+function srgb(colour: string): { channels: [number, number, number]; alpha: number } {
+  const match = /^oklch\(([\d.]+%?) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+)%)?\)$/.exec(colour);
+  if (!match) {
+    throw new Error(`The contrast test reads oklch() colours only, not ${colour}.`);
+  }
+
+  const [lightness, chroma, hue] = match
+    .slice(1, 4)
+    .map((part) => (part.endsWith('%') ? parseFloat(part) / 100 : Number(part))) as [number, number, number];
+  const a = chroma * Math.cos((hue * Math.PI) / 180);
+  const b = chroma * Math.sin((hue * Math.PI) / 180);
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const encode = (linear: number) => {
+    const value = Math.min(1, Math.max(0, linear));
+    return value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
+  };
+  const channels = [
+    encode(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    encode(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    encode(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+  ] as [number, number, number];
+  return { channels, alpha: match[4] === undefined ? 1 : Number(match[4]) / 100 };
+}
+
+/** The channels of an opaque colour: a text colour, or a background nothing shows through. */
+function opaque(colour: string): [number, number, number] {
+  const { channels, alpha } = srgb(colour);
+  if (alpha !== 1) {
+    throw new Error(`The contrast test reads opaque oklch() colours here, not ${colour}.`);
+  }
+
+  return channels;
+}
+
+/** The relative luminance (WCAG) of sRGB channels. */
+function luminance(channels: readonly number[]): number {
+  const [red, green, blue] = channels.map((value) =>
+    value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
+  ) as [number, number, number];
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrast(first: number, second: number): number {
+  const [lighter, darker] = [first, second].sort((x, y) => y - x) as [number, number];
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** The lowest contrast of a text colour on a translucent surface over any backdrop (see glassPairs). */
+function worstContrast(text: string, surface: string): number {
+  const ink = luminance(opaque(text));
+  const { channels, alpha } = srgb(surface);
+  const [darkest, lightest] = backdrops
+    .map((backdrop) => luminance(channels.map((channel) => alpha * channel + (1 - alpha) * backdrop)))
+    .sort((x, y) => x - y) as [number, number];
+  if (ink >= darkest && ink <= lightest) {
+    return 1;
+  }
+
+  return Math.min(contrast(ink, darkest), contrast(ink, lightest));
+}
+
+/** A variable of the theme's palette, or the design system's token that wins over it, or none. */
+function themeColour(theme: 'light' | 'dark', name: string): string | undefined {
+  const palette = variables(styles, 'src/index.css', theme === 'light' ? ':root' : '.dark');
+  return palette.get(name);
+}
+
+/** A colour the theme must have. */
+function colour(theme: 'light' | 'dark', name: string): string {
+  const value = themeColour(theme, name);
+  if (value === undefined) {
+    throw new Error(`The ${theme} palette in src/index.css has no --${name}.`);
+  }
+
+  return value;
+}
+
+const themes = ['light', 'dark'] as const;
+const cases = themes.flatMap((theme) => pairs.map(([text, background]) => ({ theme, text, background })));
+const glassCases = themes.flatMap((theme) => glassPairs.map(([text, background]) => ({ theme, text, background })));
+
+test.each(cases)(
+  'in the $theme theme $text on $background has a contrast of at least 4.5:1',
+  ({ theme, text, background }) => {
+    const ratio = contrast(luminance(opaque(colour(theme, text))), luminance(opaque(colour(theme, background))));
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  },
+);
+
+test.each(glassCases)(
+  'in the $theme theme $text on $background has a contrast of at least 4.5:1 over any backdrop',
+  ({ theme, text, background }) => {
+    expect(worstContrast(colour(theme, text), colour(theme, background))).toBeGreaterThanOrEqual(4.5);
+  },
+);
+
+// What shows the focus is the ring, or the outline of an element without one, so it needs 3:1 against what is around it
+// (WCAG 2.2, 1.4.11), in a refused field too. axe does not check that. This reads the classes in src/ that colour one.
+const surfaces = [
+  'background',
+  'card',
+  'popover',
+  'glass',
+  'sidebar',
+  'sidebar-glass',
+  // On a phone the sidebar is a sheet over the page, which the sheet's overlay (bg-black/50) dims.
+  'sidebar-glass over the dimmed page',
+] as const;
+const dimming = 0.5;
+
+const sources = readdirSync('src', { recursive: true, encoding: 'utf8' })
+  .map((path) => `src/${path.replaceAll('\\', '/')}`)
+  .filter((path) => /\.(css|[jt]sx?|vue)$/.test(path) && !/\.test\.|\/generated\b/.test(path))
+  .sort();
+
+interface Ring {
+  /** The file and the class, as a failure names them. */
+  where: string;
+  /** The themes the class paints in. */
+  themes: readonly string[];
+  /** The colour's name in the class: ring, slate-500, [var(--ring)]. */
+  name: string;
+  /** What is left of the colour after the class's own opacity (ring/50) and its element's (opacity-70). */
+  opacity: number;
+}
+
+/** A ring's or an outline's class: what comes before it (focus-visible:), its colour or size, and its opacity. */
+const ringClass = /(?:^|:)!?((?:ring|outline)-)(\[[^\]]+\]|\([^)]+\)|[\w.-]+)(?:\/(\[[^\]]+\]|\([^)]+\)|[\d.]+))?!?;?$/;
+const notAColour = /^(?:\d+|\[(?:length:|[\d.]).*|offset-.*|inset|none|hidden|solid|dashed|dotted|double)$/;
+
+/** 50 and [50%] as 0.5, and [0.5]; an opacity that cannot be read here counts as none. */
+function fraction(opacity: string): number {
+  const value = parseFloat(opacity.replace('[', ''));
+  return Number.isNaN(value) ? 0 : opacity.startsWith('[') && !opacity.includes('%') ? value : value / 100;
+}
+
+/** The rings and outlines a line of a source colours for an element with the focus, or for a refused one. */
+function ringsOf(file: string, line: string): Ring[] {
+  const classes = (line.match(/[^\s"'`]+/g) ?? []).flatMap((name) => {
+    const match = ringClass.exec(name);
+    const [, kind = '', value = '', opacity = '100'] = match ?? [];
+    if (!match || notAColour.test(value)) {
+      return [];
+    }
+
+    const variants = name.slice(0, match.index + (match[0].startsWith(':') ? 1 : 0));
+    const state = variants.replace('dark:', '');
+    return [{ name, kind, value, opacity, dark: variants !== state, state }];
+  });
+  const faded = /focus[^\s"'`]*:opacity-100/.test(line) ? undefined : /(?:^|[\s"'`])opacity-(\d+)/.exec(line)?.[1];
+  // A colour without a state shows with the focus when only the ring's size names it (ring-sidebar-ring
+  // focus-visible:ring-2), and an outline's always, in the stylesheet: a browser outlines what has the focus in it.
+  const shown =
+    /focus[^\s"'`]*:ring(?:-[\d[]|[\s"'`])/.test(line) &&
+    !classes.some(({ kind, state }) => kind === 'ring-' && state.includes('focus'));
+  return classes
+    .filter(
+      ({ kind, state }) =>
+        /focus|invalid|error/.test(state) ||
+        (state === '' && (kind === 'ring-' ? shown : file.endsWith('.css') && line.includes('@apply'))),
+    )
+    .map(({ name, kind, value, opacity, dark, state }) => ({
+      where: `${file}: ${name.replace(';', '')}`,
+      themes: dark
+        ? ['dark']
+        : classes.some((other) => other.dark && other.kind === kind && other.state === state)
+          ? ['light']
+          : themes,
+      name: value,
+      opacity: fraction(opacity) * (Number(faded ?? 100) / 100),
+    }));
+}
+
+/** The colour a class names: the theme's (ring, [var(--ring)], (--ring)) or Tailwind's (slate-500), or none. */
+function ringColour(theme: 'light' | 'dark', name: string): string | undefined {
+  const variable = /^[[(](?:color:)?(?:var\()?--(?:color-)?([\w-]+)\)*\]?$/.exec(name)?.[1] ?? name;
+  const basic = { white: 'oklch(1 0 0)', black: 'oklch(0 0 0)', transparent: 'oklch(0 0 0 / 0%)' }[variable];
+  const [, hue = '', shade = ''] = /^([a-z]+)-(\d+)$/.exec(variable) ?? [];
+  const shades = (tailwind as unknown as Record<string, Record<string, string> | undefined>)[hue];
+  return themeColour(theme, variable) ?? basic ?? shades?.[shade];
+}
+
+/** A colour of some opacity laid over an opaque one, each channel blended as a browser does. */
+function over(top: readonly number[], opacity: number, bottom: readonly number[]): number[] {
+  return top.map((channel, index) => opacity * channel + (1 - opacity) * (bottom[index] ?? 0));
+}
+
+/**
+ * The lowest contrast of a ring on a surface: on the glass over any backdrop, as for its text; on the sidebar's glass
+ * over the page's background, as it is on a wide screen and dimmed on a phone.
+ */
+function ringContrast(
+  theme: 'light' | 'dark',
+  ring: string,
+  opacity: number,
+  surface: (typeof surfaces)[number],
+): number {
+  const paint = srgb(ring);
+  const [name = ''] = surface.split(' ');
+  const { channels, alpha } = srgb(colour(theme, name));
+  const page = opaque(colour(theme, 'background'));
+  const under =
+    surface === 'sidebar-glass'
+      ? [page]
+      : surface === 'sidebar-glass over the dimmed page'
+        ? [over([0, 0, 0], dimming, page)]
+        : backdrops.map((backdrop) => [backdrop, backdrop, backdrop]);
+  return Math.min(
+    ...under.map((backdrop) => {
+      const behind = over(channels, alpha, backdrop);
+      return contrast(luminance(over(paint.channels, paint.alpha * opacity, behind)), luminance(behind));
+    }),
+  );
+}
+
+const rings = sources.flatMap((file) =>
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .flatMap((line) => ringsOf(file, line)),
+);
+
+test.each(themes)(
+  "in the %s theme every focus ring in src/ has a contrast of at least 3:1, a refused field's too",
+  (theme) => {
+    const faint = rings
+      .filter((ring) => ring.themes.includes(theme))
+      .flatMap(({ where, name, opacity }) => {
+        const paint = ringColour(theme, name);
+        if (paint === undefined) {
+          return [`${where} names no colour of the theme or of Tailwind`];
+        }
+
+        const lowest = surfaces
+          .map((surface) => ({ surface, ratio: ringContrast(theme, paint, opacity, surface) }))
+          .reduce((least, next) => (next.ratio < least.ratio ? next : least));
+        return lowest.ratio < 3 ? [`${where} has ${lowest.ratio.toFixed(2)}:1 on ${lowest.surface}`] : [];
+      });
+
+    expect(rings).not.toHaveLength(0);
+    expect([...new Set(faint)]).toEqual([]);
+  },
+);

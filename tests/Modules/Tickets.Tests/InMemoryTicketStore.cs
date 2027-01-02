@@ -29,11 +29,17 @@ internal sealed class InMemoryTicketStore : ITicketStore
 
     public void Add(Ticket ticket) => pending.Add(ticket);
 
-    public Task<Option<Ticket>> ReadAsync(TicketId id, CancellationToken cancellationToken) => Task.FromResult(Find(id));
+    public Task<Option<Ticket>> ReadAsync(
+        TicketId id,
+        CancellationToken cancellationToken) => Task.FromResult(Find(id));
 
-    public Task<Option<Ticket>> FindAsync(TicketId id, CancellationToken cancellationToken) => Task.FromResult(Find(id));
+    public Task<Option<Ticket>> FindAsync(
+        TicketId id,
+        CancellationToken cancellationToken) => Task.FromResult(Find(id));
 
-    public Task<Option<TenantTicket>> ReadWithTenantAsync(TicketId id, CancellationToken cancellationToken)
+    public Task<Option<TenantTicket>> ReadWithTenantAsync(
+        TicketId id,
+        CancellationToken cancellationToken)
     {
         var ticket = Find(id);
         return Task.FromResult(ticket.HasValue
@@ -41,7 +47,11 @@ internal sealed class InMemoryTicketStore : ITicketStore
             : Option<TenantTicket>.None);
     }
 
-    public Task<PagedResult<TicketSummaryDto>> ListAsync(Sorting<TicketSortField> sorting, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public Task<PagedResult<TicketSummaryDto>> ListAsync(
+        Sorting<TicketSortField> sorting,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(sorting).IsNotNull();
         Ensure.That(page).IsNotNull();
@@ -73,7 +83,12 @@ internal sealed class InMemoryTicketStore : ITicketStore
             .Skip(page.Skip(pageSize))
             .Take(pageSize.Value)
             .Select(TicketMappings.ToQueuedTicketDtoExpression(TenantOf));
-        return Task.FromResult(new PagedResult<QueuedTicketDto>([.. items], matching.Count(), page.Value, pageSize.Value));
+        var paged = new PagedResult<QueuedTicketDto>(
+            [.. items],
+            matching.Count(),
+            page.Value,
+            pageSize.Value);
+        return Task.FromResult(paged);
     }
 
     public Task SaveAsync(CancellationToken cancellationToken)

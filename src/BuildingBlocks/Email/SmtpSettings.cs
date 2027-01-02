@@ -1,0 +1,75 @@
+using MailKit.Security;
+using Microsoft.Extensions.Configuration;
+
+namespace FabricPilot.BuildingBlocks.Email;
+
+/// <summary>
+/// Where e-mail goes, whom it is from, and how it is encrypted: the connection string <c>mail</c>
+/// (<c>smtp://host:port</c> for STARTTLS, <c>smtps://host:port</c> for TLS from the start) and
+/// <c>Notifications:SenderAddress</c>. A server that does not offer TLS is refused, unless
+/// <c>Notifications:AllowUnencryptedSmtp</c> is true, which only the AppHost sets, for the local Mailpit. A server that
+/// requires authentication is signed in to with <c>Notifications:SmtpUserName</c> and <c>Notifications:SmtpPassword</c>,
+/// given together; without them nothing signs in, as with Mailpit.
+/// </summary>
+public sealed record SmtpSettings
+{
+    private const string MailConnectionName = "mail";
+
+    private const string SenderAddressKey = "Notifications:SenderAddress";
+
+    private const string AllowUnencryptedKey = "Notifications:AllowUnencryptedSmtp";
+
+    private const string UserNameKey = "Notifications:SmtpUserName";
+
+    private const string PasswordKey = "Notifications:SmtpPassword";
+
+    public required string Host { get; init; }
+
+    public required int Port { get; init; }
+
+    public required string SenderAddress { get; init; }
+
+    public required SecureSocketOptions Security { get; init; }
+
+    public SmtpCredentials? Credentials { get; init; }
+
+    public static SmtpSettings From(IConfiguration configuration)
+    {
+        Ensure.That(configuration).IsNotNull();
+
+        var connection = configuration.GetConnectionString(MailConnectionName)
+            ?? throw new InvalidOperationException($"Connection string '{MailConnectionName}' is missing; the AppHost provides Mailpit's in development.");
+        var sender = configuration[SenderAddressKey]
+            ?? throw new InvalidOperationException($"{SenderAddressKey} is missing; the AppHost provides it in development.");
+        if (!Uri.TryCreate(connection, UriKind.Absolute, out var server) || server.Scheme is not ("smtp" or "smtps"))
+        {
+            throw new InvalidOperationException($"Connection string '{MailConnectionName}' must be smtp://host:port or smtps://host:port.");
+        }
+
+        var security = server.Scheme == "smtps" ? SecureSocketOptions.SslOnConnect
+            : configuration.GetValue<bool>(AllowUnencryptedKey) ? SecureSocketOptions.None
+            : SecureSocketOptions.StartTls;
+        return new SmtpSettings
+        {
+            Host = server.Host,
+            Port = server.Port,
+            SenderAddress = sender,
+            Security = security,
+            Credentials = SignInFrom(configuration),
+        };
+    }
+
+    private static SmtpCredentials? SignInFrom(IConfiguration configuration)
+    {
+        var userName = configuration[UserNameKey];
+        var password = configuration[PasswordKey];
+        if (string.IsNullOrEmpty(userName) && string.IsNullOrEmpty(password)) return null;
+
+        if (string.IsNullOrEmpty(userName) || string.IsNullOrEmpty(password))
+        {
+            throw new InvalidOperationException($"{UserNameKey} and {PasswordKey} are given together or not at all.");
+        }
+
+        return new SmtpCredentials(userName, password);
+    }
+}

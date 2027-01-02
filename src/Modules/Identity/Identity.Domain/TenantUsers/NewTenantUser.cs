@@ -6,7 +6,10 @@ public sealed record NewTenantUser
     /// <summary>The longest username, email and name the realm's user profile keeps.</summary>
     public const int MaximumLength = 255;
 
-    private NewTenantUser(string email, string firstName, string lastName)
+    private NewTenantUser(
+        string email,
+        string firstName,
+        string lastName)
     {
         Email = email;
         FirstName = firstName;
@@ -19,13 +22,13 @@ public sealed record NewTenantUser
 
     public string LastName { get; }
 
-    public static Result<NewTenantUser, TenantUserError> Create(string email, string firstName, string lastName)
+    public static Result<NewTenantUser, TenantUserError> Create(
+        string email,
+        string firstName,
+        string lastName)
     {
         var address = (email ?? string.Empty).Trim().ToLowerInvariant();
-        if (!IsEmail(address))
-        {
-            return Failure(TenantUserErrors.InvalidEmail(MaximumLength));
-        }
+        if (!IsEmail(address)) return Failure(TenantUserErrors.InvalidEmail(MaximumLength));
 
         var first = (firstName ?? string.Empty).Trim();
         var last = (lastName ?? string.Empty).Trim();

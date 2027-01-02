@@ -23,7 +23,9 @@ public static partial class ArticleChunks
     private static readonly char[] WhiteSpace = [' ', '\t', '\n'];
 
     /// <summary>The chunk's key in the index: <c>knowledge/articles/&lt;article&gt;/&lt;position&gt;</c>, counted from 0.</summary>
-    public static string Key(ArticleId article, int position)
+    public static string Key(
+        ArticleId article,
+        int position)
     {
         Ensure.That(article).IsNotNull();
 
@@ -46,7 +48,9 @@ public static partial class ArticleChunks
         return Option<ArticleId>.Some(new ArticleId(id));
     }
 
-    public static IReadOnlyList<string> Of(string title, string body)
+    public static IReadOnlyList<string> Of(
+        string title,
+        string body)
     {
         Ensure.That(title).IsNotNull();
         Ensure.That(body).IsNotNull();

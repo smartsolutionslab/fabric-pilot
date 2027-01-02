@@ -8,19 +8,20 @@ namespace FabricPilot.Modules.Identity.Application.Queries.ListTenantUsers;
 /// Keycloak pages a group's members but does not count them, so the handler reads the ids (up to 1,000) and pages them
 /// itself, then reads each user on the page.
 /// </summary>
-public sealed class ListTenantUsersHandler(ITenantContext tenant, ITenantUserDirectory directory)
+public sealed class ListTenantUsersHandler(
+    ITenantContext tenant,
+    ITenantUserDirectory directory)
     : IQueryHandler<ListTenantUsers, Result<PagedResult<TenantUserDto>, ApiError>>
 {
-    public async Task<Result<PagedResult<TenantUserDto>, ApiError>> HandleAsync(ListTenantUsers query, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<TenantUserDto>, ApiError>> HandleAsync(
+        ListTenantUsers query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
         var (page, pageSize) = query;
         var group = TenantMembers.CallersGroup(tenant);
-        if (!group.HasValue)
-        {
-            return Failure(IdentityFailures.NoTenant());
-        }
+        if (!group.HasValue) return Failure(IdentityFailures.NoTenant());
 
         var members = await directory.ListMembersAsync(group.Value, cancellationToken);
         List<TenantUserDto> items = [];

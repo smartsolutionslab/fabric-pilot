@@ -18,9 +18,18 @@ public sealed class UseCaseEvals
         await using var services = ProjectModel.Services();
         var model = services.GetRequiredService<IChatClient>();
         var variant = EvalVariants.FromEnvironment();
-        var executionName = $"{TimeProvider.System.GetUtcNow().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}-{variant.ToString().ToLowerInvariant()}";
+        var startedAt = TimeProvider.System.GetUtcNow().ToString(
+            "yyyyMMdd'T'HHmmss'Z'",
+            CultureInfo.InvariantCulture);
+        var executionName = $"{startedAt}-{variant.ToString().ToLowerInvariant()}";
 
-        var scores = await EvalRun.RunAsync(UseCases.All, variant.Answering(model), judge: model, EvalPaths.Results, executionName, TestContext.Current.CancellationToken);
+        var scores = await EvalRun.RunAsync(
+            UseCases.All,
+            variant.Answering(model),
+            judge: model,
+            EvalPaths.Results,
+            executionName,
+            TestContext.Current.CancellationToken);
 
         foreach (var line in scores.Report())
         {

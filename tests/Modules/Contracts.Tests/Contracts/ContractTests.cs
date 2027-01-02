@@ -26,7 +26,12 @@ public class ContractTests
     [Fact]
     public void A_contract_that_renews_renews_on_the_day_after_its_last_day()
     {
-        var contract = Contract.Conclude(ContractId.New(), "Managed printing", StartsOn, EndsOn, ContractRenewal.Renews).Value;
+        var contract = Contract.Conclude(
+            ContractId.New(),
+            "Managed printing",
+            StartsOn,
+            EndsOn,
+            ContractRenewal.Renews).Value;
 
         contract.RenewsOn.ShouldBe(new DateOnly(2027, 1, 1));
     }
@@ -34,7 +39,12 @@ public class ContractTests
     [Fact]
     public void A_contract_that_ends_without_renewing_has_no_renewal_date()
     {
-        var contract = Contract.Conclude(ContractId.New(), "Managed printing", StartsOn, EndsOn, ContractRenewal.Ends).Value;
+        var contract = Contract.Conclude(
+            ContractId.New(),
+            "Managed printing",
+            StartsOn,
+            EndsOn,
+            ContractRenewal.Ends).Value;
 
         contract.EndsOn.ShouldBe(EndsOn);
         contract.RenewsOn.ShouldBeNull();
@@ -46,9 +56,16 @@ public class ContractTests
     [InlineData("2027-01-01")]
     public void A_contract_that_ends_without_renewing_is_never_up_for_renewal(string today)
     {
-        var contract = Contract.Conclude(ContractId.New(), "Managed printing", StartsOn, EndsOn, ContractRenewal.Ends).Value;
+        var contract = Contract.Conclude(
+            ContractId.New(),
+            "Managed printing",
+            StartsOn,
+            EndsOn,
+            ContractRenewal.Ends).Value;
 
-        contract.IsUpForRenewal(DateOnly.Parse(today, System.Globalization.CultureInfo.InvariantCulture)).ShouldBeFalse();
+        contract.IsUpForRenewal(DateOnly.Parse(
+            today,
+            System.Globalization.CultureInfo.InvariantCulture)).ShouldBeFalse();
     }
 
     [Theory]
@@ -57,9 +74,16 @@ public class ContractTests
     [InlineData(-1, true)]
     [InlineData(0, true)]
     [InlineData(1, false)]
-    public void A_contract_that_renews_is_up_for_renewal_from_the_window_before_its_renewal_date_to_that_date(int daysFromRenewal, bool expected)
+    public void A_contract_that_renews_is_up_for_renewal_from_the_window_before_its_renewal_date_to_that_date(
+        int daysFromRenewal,
+        bool expected)
     {
-        var contract = Contract.Conclude(ContractId.New(), "Managed printing", StartsOn, EndsOn, ContractRenewal.Renews).Value;
+        var contract = Contract.Conclude(
+            ContractId.New(),
+            "Managed printing",
+            StartsOn,
+            EndsOn,
+            ContractRenewal.Renews).Value;
         var renewsOn = new DateOnly(2027, 1, 1);
 
         contract.IsUpForRenewal(renewsOn.AddDays(daysFromRenewal)).ShouldBe(expected);
@@ -103,9 +127,19 @@ public class ContractTests
     [Fact]
     public void A_product_of_the_maximum_length_is_accepted_and_one_longer_is_refused()
     {
-        Contract.Conclude(ContractId.New(), new string('p', Contract.MaximumProductLength), StartsOn, EndsOn, ContractRenewal.Renews).IsSuccess.ShouldBeTrue();
+        Contract.Conclude(
+            ContractId.New(),
+            new string('p', Contract.MaximumProductLength),
+            StartsOn,
+            EndsOn,
+            ContractRenewal.Renews).IsSuccess.ShouldBeTrue();
 
-        var result = Contract.Conclude(ContractId.New(), new string('p', Contract.MaximumProductLength + 1), StartsOn, EndsOn, ContractRenewal.Renews);
+        var result = Contract.Conclude(
+            ContractId.New(),
+            new string('p', Contract.MaximumProductLength + 1),
+            StartsOn,
+            EndsOn,
+            ContractRenewal.Renews);
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Value.ShouldBeOfType<InvalidProduct>();

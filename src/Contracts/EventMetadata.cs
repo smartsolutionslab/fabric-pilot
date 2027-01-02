@@ -10,4 +10,7 @@ namespace FabricPilot.Contracts;
 /// The tenant whose work published the event; null for an event that a write of records shared by all tenants published
 /// (an endpoint mapped with <c>WritesSharedRecords()</c>), which concerns every tenant and belongs to none.
 /// </param>
-public sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt, string? TenantId);
+public sealed record EventMetadata(
+    Guid EventIdentifier,
+    DateTimeOffset OccurredAt,
+    string? TenantId);

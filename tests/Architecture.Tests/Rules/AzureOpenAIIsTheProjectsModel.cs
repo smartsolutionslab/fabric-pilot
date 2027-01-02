@@ -1,8 +1,9 @@
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FabricPilot.Architecture.Tests.Rules;
 
@@ -28,19 +29,28 @@ public sealed class AzureOpenAIIsTheProjectsModel : IArchitectureRule
 
     public string Description => "The host calls AddAzureOpenAIChatClient, which registers the AppHost's Azure OpenAI deployment behind logging and OpenTelemetry, against <endpoint>/openai/v1/, or against an endpoint ending in /v1 as is; a missing endpoint or key fails naming its parameter.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.Of("the host's program", model.Sources.Where(tree => tree.FilePath == HostProgram));
+
+    /// <summary>A host that logs nothing, whose client UseLogging leaves without the logging it adds.</summary>
+    public RuleProbe Probe => RuleProbe.Configuring(services =>
+        services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         List<string> violations = [];
-        if (!HostRegistersTheClient())
+        if (!HostRegistersTheClient(model))
         {
             violations.Add($"{HostProgram} never calls {Registration}: the host has no IChatClient, and a use case that takes one fails to resolve.");
         }
 
         foreach (var (endpoint, expected) in new[] { (Endpoint, new Uri($"{Endpoint}/openai/v1/")), (CompatibleEndpoint, new Uri(CompatibleEndpoint)) })
         {
-            using var services = Services(new() { ["AzureOpenAI:Endpoint"] = endpoint, ["AzureOpenAI:Deployment"] = Deployment, ["AzureOpenAI:ApiKey"] = "not-a-real-key" });
+            using var services = Services(
+                model,
+                new() { ["AzureOpenAI:Endpoint"] = endpoint, ["AzureOpenAI:Deployment"] = Deployment, ["AzureOpenAI:ApiKey"] = "not-a-real-key" });
             var client = services.GetRequiredService<IChatClient>();
             var metadata = client.GetService<ChatClientMetadata>();
             if (metadata is not { DefaultModelId: Deployment } || metadata.ProviderUri != expected)
@@ -58,13 +68,15 @@ public sealed class AzureOpenAIIsTheProjectsModel : IArchitectureRule
         {
             Dictionary<string, string?> settings = new() { ["AzureOpenAI:Endpoint"] = Endpoint, ["AzureOpenAI:Deployment"] = Deployment, ["AzureOpenAI:ApiKey"] = "not-a-real-key" };
             settings.Remove(missing);
-            using var services = Services(settings);
+            using var services = Services(model, settings);
             try
             {
                 services.GetRequiredService<IChatClient>();
                 violations.Add($"Without {missing} the IChatClient still resolved; it must fail, naming the parameter {parameter}.");
             }
-            catch (InvalidOperationException exception) when (exception.Message.Contains(parameter, StringComparison.Ordinal))
+            catch (InvalidOperationException exception) when (exception.Message.Contains(
+                parameter,
+                StringComparison.Ordinal))
             {
             }
         }
@@ -72,32 +84,20 @@ public sealed class AzureOpenAIIsTheProjectsModel : IArchitectureRule
         return violations;
     }
 
-    private static bool HostRegistersTheClient()
-    {
-        var program = Path.Combine(RepositoryRoot(), HostProgram);
-        return File.Exists(program)
-            && CSharpSyntaxTree.ParseText(File.ReadAllText(program)).GetRoot().DescendantNodes()
-                .OfType<InvocationExpressionSyntax>()
-                .Any(call => call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: Registration });
-    }
+    private static bool HostRegistersTheClient(ArchitectureModel model) =>
+        model.Sources
+            .Where(tree => tree.FilePath == HostProgram)
+            .SelectMany(tree => tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>())
+            .Any(call => call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: Registration });
 
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
-    }
-
-    private static ServiceProvider Services(Dictionary<string, string?> settings)
+    private static ServiceProvider Services(
+        ArchitectureModel model,
+        Dictionary<string, string?> settings)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection().AddLogging();
         services.AddAzureOpenAIChatClient(configuration);
+        model.Configure(services);
         return services.BuildServiceProvider();
     }
 }

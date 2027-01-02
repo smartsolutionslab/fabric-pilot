@@ -13,6 +13,19 @@ public sealed class ProviderSdksStayOutOfDomainAndApplication : IArchitectureRul
 
     public string Description => "Domain and Application reference no model client or provider SDK; only Microsoft.Extensions.AI.Abstractions (IChatClient).";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Domain", "Application");
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedClient.cs",
+        """
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public static class PlantedClient
+        {
+            public static Microsoft.Extensions.AI.ChatClientBuilder? Builder => null;
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -29,10 +42,14 @@ public sealed class ProviderSdksStayOutOfDomainAndApplication : IArchitectureRul
     private static bool IsDomainOrApplication(System.Reflection.Assembly assembly)
     {
         var name = assembly.GetName().Name!;
-        return name.EndsWith(".Domain", StringComparison.Ordinal) || name.EndsWith(".Application", StringComparison.Ordinal);
+        return name.EndsWith(".Domain", StringComparison.Ordinal) || name.EndsWith(
+            ".Application",
+            StringComparison.Ordinal);
     }
 
     private static bool IsModelClient(string reference) =>
         reference != Abstractions
-        && ModelClients.Any(client => reference == client || reference.StartsWith(client + ".", StringComparison.Ordinal));
+        && ModelClients.Any(client => reference == client || reference.StartsWith(
+            client + ".",
+            StringComparison.Ordinal));
 }

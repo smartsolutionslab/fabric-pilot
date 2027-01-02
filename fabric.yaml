@@ -1,7 +1,7 @@
 # Written by fabric. These choices are fixed for this project (ADR-0001 of the generator).
 fabric: 1
-generator: 0.7.0
-catalog: sha256:b2748ab94d729d8ad161b2e8d1d670698c5d16d7957ac8760ac667b75143f6b7
+generator: 0.16.0
+catalog: sha256:bd7fad22b108afa74ea3417a4f6bb7bebdb2d1a4ef86b1f018c55aeba07bebbc
 name: fabric-pilot
 profile: saas-ai-react
 project:
@@ -50,9 +50,14 @@ project:
   frontend.auth-client: oidc-client-ts
   frontend.pwa: "no"
   frontend.test.extras: [accessibility]
+  frontend.color-scheme: blue
+  frontend.font: inter
+  backend.blob-storage: none
   backend.data-access.reads: ef-core
+  backend.email: none
 settings:
   backend.llm.extras.evals.threshold: 4
+  backend.test.integration.aspire-fixture.shards: 1
 module-defaults:
   module.style: ddd
   module.ddd-depth: light
@@ -64,33 +69,40 @@ modules:
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   contracts:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   billing:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   documents:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   knowledge:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   notifications:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   identity:
     module.style: ddd
     module.ddd-depth: light
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]

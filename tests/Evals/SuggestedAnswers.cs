@@ -14,7 +14,10 @@ public static class SuggestedAnswers
     /// <summary>The response's property holding the linked articles' titles, one per line.</summary>
     public const string SourcesProperty = "sources";
 
-    public static async Task<ChatResponse> AnswerAsync(IChatClient model, EvalExample example, CancellationToken cancellationToken)
+    public static async Task<ChatResponse> AnswerAsync(
+        IChatClient model,
+        EvalExample example,
+        CancellationToken cancellationToken)
     {
         Ensure.That(example).IsNotNull();
 

@@ -2,24 +2,26 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace FabricPilot.BuildingBlocks.Persistence;
 
 /// <summary>The base of every module's DbContext: the module's own schema and its entity configurations.</summary>
-public abstract class ModuleDbContext(DbContextOptions options, IServiceProvider services, string schema) : DbContext(options)
+public abstract class ModuleDbContext(
+    DbContextOptions options,
+    ModuleDbContextDependencies dependencies,
+    string schema) : DbContext(options)
 {
-    /// <summary>The application's services, for conventions that depend on the current request.</summary>
-    public IServiceProvider Services { get; } = services;
+    /// <summary>What the project's choices give every module's context, each a constructor dependency of its own.</summary>
+    public ModuleDbContextDependencies Dependencies { get; } = dependencies;
 
     /// <summary>The tenant whose rows this context sees (tenancy: column).</summary>
-    public string? CurrentTenantId => Services.GetService<FabricPilot.BuildingBlocks.Tenancy.ITenantContext>()?.TenantId;
+    public string? CurrentTenantId => Dependencies.Tenants.TenantId;
 
     /// <summary>Whether this context sees every tenant's rows: inside an endpoint mapped with AcrossTenants(). It then saves nothing.</summary>
-    public bool ReadsAllTenants => Services.GetService<FabricPilot.BuildingBlocks.Tenancy.ITenantContext>()?.ReadsAllTenants ?? false;
+    public bool ReadsAllTenants => Dependencies.Tenants.ReadsAllTenants;
 
     /// <summary>Whether this context writes the records shared by all tenants: inside an endpoint mapped with WritesSharedRecords(). It then saves nothing else.</summary>
-    public bool WritesSharedRecords => Services.GetService<FabricPilot.BuildingBlocks.Tenancy.ITenantContext>()?.WritesSharedRecords ?? false;
+    public bool WritesSharedRecords => Dependencies.Tenants.WritesSharedRecords;
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -27,7 +29,9 @@ public abstract class ModuleDbContext(DbContextOptions options, IServiceProvider
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
     {
         BeforeSaving();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
@@ -63,7 +67,7 @@ public abstract class ModuleDbContext(DbContextOptions options, IServiceProvider
         optionsBuilder.AddInterceptors(
             new FabricPilot.BuildingBlocks.Tenancy.AllTenantsWriteNothing(this),
             new FabricPilot.BuildingBlocks.Tenancy.SharedRecordsBulkWriteGuard(this),
-            new FabricPilot.BuildingBlocks.DomainEvents.DomainEventDispatch(Services));
+            Dependencies.DomainEvents);
         base.OnConfiguring(optionsBuilder);
     }
 

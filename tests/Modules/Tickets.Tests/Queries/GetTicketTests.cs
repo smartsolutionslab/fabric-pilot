@@ -14,10 +14,19 @@ public class GetTicketTests
     public async Task A_ticket_is_shown_with_its_attachments()
     {
         var attachment = new AttachmentFile(AttachmentId.New(), "invoice.pdf", "application/pdf", 1234);
-        var ticket = Ticket.Raise(TicketId.New(), "Wrong invoice", "The total is off.", TicketPriority.Normal, Customers.Developer, [attachment], RaisedAt).Value;
+        var ticket = Ticket.Raise(
+            TicketId.New(),
+            "Wrong invoice",
+            "The total is off.",
+            TicketPriority.Normal,
+            Customers.Developer,
+            [attachment],
+            RaisedAt).Value;
         store.Saved.Add(ticket);
 
-        var result = await new GetTicketHandler(store).HandleAsync(new GetTicket(ticket.Id.Value), TestContext.Current.CancellationToken);
+        var result = await new GetTicketHandler(store).HandleAsync(
+            new GetTicket(ticket.Id.Value),
+            TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         var dto = result.Value;
@@ -36,7 +45,9 @@ public class GetTicketTests
     [Fact]
     public async Task A_ticket_that_is_not_there_is_not_found()
     {
-        var result = await new GetTicketHandler(store).HandleAsync(new GetTicket(Guid.CreateVersion7()), TestContext.Current.CancellationToken);
+        var result = await new GetTicketHandler(store).HandleAsync(
+            new GetTicket(Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("tickets.ticket-not-found");

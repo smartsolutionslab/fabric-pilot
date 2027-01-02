@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace FabricPilot.Kernel;
@@ -12,11 +13,17 @@ public readonly struct Result<TValue, TError> : Result<TValue, TError>.IUnionMem
     where TValue : notnull
     where TError : notnull
 {
+    // Only one of the two is set, which isSuccess says; the other holds its default and is never read.
+    [AllowNull]
     private readonly TValue value;
+    [AllowNull]
     private readonly TError error;
     private readonly bool isSuccess;
 
-    private Result(TValue value, TError error, bool isSuccess)
+    private Result(
+        [AllowNull] TValue value,
+        [AllowNull] TError error,
+        bool isSuccess)
     {
         this.value = value;
         this.error = error;
@@ -25,8 +32,8 @@ public readonly struct Result<TValue, TError> : Result<TValue, TError>.IUnionMem
 
     /// <summary>
     /// What makes the result a union, kept apart so that <see cref="Value"/> stays the success's value: the compiler
-    /// turns a case into a result with <c>Create</c>, which lets a handler write <c>Success(dto)</c> and the return type
-    /// supply the error type, and matches a case with <c>TryGetValue</c>, without boxing it.
+    /// matches a case with <c>TryGetValue</c>, without boxing it. A case becomes a result through the conversions below,
+    /// which the compiler prefers to <c>Create</c>.
     /// </summary>
     public interface IUnionMembers
     {
@@ -61,13 +68,23 @@ public readonly struct Result<TValue, TError> : Result<TValue, TError>.IUnionMem
 
     static Result<TValue, TError> IUnionMembers.Create(FailureOutcome<TError> outcome) => Failure(outcome.Error);
 
-#pragma warning disable CA1000 // Static factories on the generic type: Result<InvoiceDto, ApiError>.Success(dto) where no return type infers it.
-    public static Result<TValue, TError> Success(TValue value) => new(value, default!, isSuccess: true);
+    // What lets a handler write Success(dto) and the return type supply the error type. Through Create, a static abstract
+    // member, every such return was a constrained call, and code coverage made methods with one into IL the runtime
+    // refuses (InvalidProgramException) once a second covered process, such as the MigrationRunner the Testcontainers
+    // fixture starts, had loaded the same assembly. A conversion operator is a plain call.
+    public static implicit operator Result<TValue, TError>(SuccessOutcome<TValue> outcome) => Success(outcome.Value);
 
-    public static Result<TValue, TError> Failure(TError error) => new(default!, error, isSuccess: false);
+    public static implicit operator Result<TValue, TError>(FailureOutcome<TError> outcome) => Failure(outcome.Error);
+
+#pragma warning disable CA1000 // Static factories on the generic type: Result<InvoiceDto, ApiError>.Success(dto) where no return type infers it.
+    public static Result<TValue, TError> Success(TValue value) => new(value, default, isSuccess: true);
+
+    public static Result<TValue, TError> Failure(TError error) => new(default, error, isSuccess: false);
 #pragma warning restore CA1000
 
-    public TOut Match<TOut>(Func<TValue, TOut> onSuccess, Func<TError, TOut> onFailure)
+    public TOut Match<TOut>(
+        Func<TValue, TOut> onSuccess,
+        Func<TError, TOut> onFailure)
     {
         Ensure.That(onSuccess).IsNotNull();
         Ensure.That(onFailure).IsNotNull();

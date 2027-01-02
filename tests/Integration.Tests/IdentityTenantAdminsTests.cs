@@ -7,6 +7,7 @@ namespace FabricPilot.Integration.Tests;
 /// Staff, who belong to no tenant, manage any tenant's admins on endpoints that name the tenant in the route, under a
 /// staff-only policy and not AcrossTenants() (the owner's decision on #14, docs/adr).
 /// </summary>
+[Trait("Module", "Identity")]
 public class IdentityTenantAdminsTests(AspireFixture aspire)
 {
     private readonly KeycloakRealm realm = new(aspire);
@@ -18,7 +19,10 @@ public class IdentityTenantAdminsTests(AspireFixture aspire)
         var email = NewAddress();
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.PostAsJsonAsync(new Uri("/identity/tenants/tenant-b/admins", UriKind.Relative), new { email, firstName = "New", lastName = "Admin" }, cancellationToken);
+        using var response = await staff.PostAsJsonAsync(
+            new Uri("/identity/tenants/tenant-b/admins", UriKind.Relative),
+            new { email, firstName = "New", lastName = "Admin" },
+            cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         var user = (await realm.FindAsync(email, cancellationToken)).ShouldNotBeNull();
@@ -34,7 +38,10 @@ public class IdentityTenantAdminsTests(AspireFixture aspire)
         var email = NewAddress();
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.PostAsJsonAsync(new Uri("/identity/tenants/tenant-c/admins", UriKind.Relative), new { email, firstName = "New", lastName = "Admin" }, cancellationToken);
+        using var response = await staff.PostAsJsonAsync(
+            new Uri("/identity/tenants/tenant-c/admins", UriKind.Relative),
+            new { email, firstName = "New", lastName = "Admin" },
+            cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await response.Content.ReadAsStringAsync(cancellationToken)).ShouldContain("identity.tenant-not-found");
@@ -48,7 +55,10 @@ public class IdentityTenantAdminsTests(AspireFixture aspire)
         var admin = await InviteAdminAsync("tenant-b", cancellationToken);
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.PutAsJsonAsync(new Uri($"/identity/tenants/tenant-b/admins/{admin.Id}/role", UriKind.Relative), new { role = "customer-user" }, cancellationToken);
+        using var response = await staff.PutAsJsonAsync(
+            new Uri($"/identity/tenants/tenant-b/admins/{admin.Id}/role", UriKind.Relative),
+            new { role = "customer-user" },
+            cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var user = await realm.FindAsync(admin.Username, cancellationToken);
@@ -63,7 +73,10 @@ public class IdentityTenantAdminsTests(AspireFixture aspire)
         var admin = await InviteAdminAsync("tenant-b", cancellationToken);
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.PutAsJsonAsync(new Uri($"/identity/tenants/tenant-b/admins/{admin.Id}/role", UriKind.Relative), new { role = "staff" }, cancellationToken);
+        using var response = await staff.PutAsJsonAsync(
+            new Uri($"/identity/tenants/tenant-b/admins/{admin.Id}/role", UriKind.Relative),
+            new { role = "staff" },
+            cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await response.Content.ReadAsStringAsync(cancellationToken)).ShouldContain("identity.role-not-grantable");
@@ -77,7 +90,10 @@ public class IdentityTenantAdminsTests(AspireFixture aspire)
         var developer = await realm.IdOfAsync("developer", cancellationToken);
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.PutAsJsonAsync(new Uri($"/identity/tenants/tenant-b/admins/{developer}/role", UriKind.Relative), new { role = "customer-user" }, cancellationToken);
+        using var response = await staff.PutAsJsonAsync(
+            new Uri($"/identity/tenants/tenant-b/admins/{developer}/role", UriKind.Relative),
+            new { role = "customer-user" },
+            cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await response.Content.ReadAsStringAsync(cancellationToken)).ShouldContain("identity.user-not-found");
@@ -90,7 +106,9 @@ public class IdentityTenantAdminsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        var list = await staff.GetFromJsonAsync<Paged>(new Uri("/identity/tenants/tenant-b/admins?pageSize=100", UriKind.Relative), cancellationToken);
+        var list = await staff.GetFromJsonAsync<Paged>(
+            new Uri("/identity/tenants/tenant-b/admins?pageSize=100", UriKind.Relative),
+            cancellationToken);
 
         var emails = list!.Items.Select(user => user.Email).ToList();
         emails.ShouldContain("tenant-b-admin@example.com");
@@ -100,16 +118,25 @@ public class IdentityTenantAdminsTests(AspireFixture aspire)
 
     private static string NewAddress() => $"admin-{Guid.CreateVersion7():N}@example.com";
 
-    private async Task<KeycloakRealm.RealmUser> InviteAdminAsync(string tenant, CancellationToken cancellationToken)
+    private async Task<KeycloakRealm.RealmUser> InviteAdminAsync(
+        string tenant,
+        CancellationToken cancellationToken)
     {
         var email = NewAddress();
         using var staff = await aspire.CreateHostClientAsync("staff");
-        using var response = await staff.PostAsJsonAsync(new Uri($"/identity/tenants/{tenant}/admins", UriKind.Relative), new { email, firstName = "New", lastName = "Admin" }, cancellationToken);
+        using var response = await staff.PostAsJsonAsync(
+            new Uri($"/identity/tenants/{tenant}/admins", UriKind.Relative),
+            new { email, firstName = "New", lastName = "Admin" },
+            cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         return (await realm.FindAsync(email, cancellationToken)).ShouldNotBeNull();
     }
 
-    private sealed record Paged(IReadOnlyList<TenantUser> Items, int TotalCount);
+    private sealed record Paged(
+        IReadOnlyList<TenantUser> Items,
+        int TotalCount);
 
-    private sealed record TenantUser(Guid Id, string Email);
+    private sealed record TenantUser(
+        Guid Id,
+        string Email);
 }

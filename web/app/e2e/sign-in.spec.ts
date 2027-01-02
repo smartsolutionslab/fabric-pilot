@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('a realm user signs in and sees the application', async ({ page }) => {
+test('a realm user signs in and sees the application', { tag: '@app' }, async ({ page }) => {
   await page.goto('/');
 
   await page.getByLabel('Username or email').fill('developer');

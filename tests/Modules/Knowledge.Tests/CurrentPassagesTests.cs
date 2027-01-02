@@ -17,7 +17,11 @@ public class CurrentPassagesTests
         var article = Indexed("Printer error 42", "Restart the spooler.");
         var search = new FakeSearch([Chunk(article, "Printer error 42", "Restart the spooler.")]);
 
-        var passages = await CurrentPassages.NearestAsync(search.SearchAsync, Articles(article), 5, TestContext.Current.CancellationToken);
+        var passages = await CurrentPassages.NearestAsync(
+            search.SearchAsync,
+            Articles(article),
+            5,
+            TestContext.Current.CancellationToken);
 
         var passage = passages.ShouldHaveSingleItem();
         passage.Article.ShouldBe(article.Id);
@@ -34,7 +38,11 @@ public class CurrentPassagesTests
         article.MarkIndexed();
         var search = new FakeSearch([stale]);
 
-        var passages = await CurrentPassages.NearestAsync(search.SearchAsync, Articles(article), 5, TestContext.Current.CancellationToken);
+        var passages = await CurrentPassages.NearestAsync(
+            search.SearchAsync,
+            Articles(article),
+            5,
+            TestContext.Current.CancellationToken);
 
         passages.ShouldBeEmpty();
     }
@@ -45,9 +53,16 @@ public class CurrentPassagesTests
         var awaiting = Article.Write(ArticleId.New(), "Awaiting", "Being indexed.", WrittenAt).Value;
         awaiting.Publish(WrittenAt).IsSuccess.ShouldBeTrue();
         var draft = Article.Write(ArticleId.New(), "Draft", "Not published.", WrittenAt).Value;
-        var search = new FakeSearch([Chunk(awaiting, "Awaiting", "Being indexed."), Chunk(draft, "Draft", "Not published.")]);
+        var search = new FakeSearch([Chunk(
+            awaiting,
+            "Awaiting",
+            "Being indexed."), Chunk(draft, "Draft", "Not published.")]);
 
-        var passages = await CurrentPassages.NearestAsync(search.SearchAsync, Articles(awaiting, draft), 5, TestContext.Current.CancellationToken);
+        var passages = await CurrentPassages.NearestAsync(
+            search.SearchAsync,
+            Articles(awaiting, draft),
+            5,
+            TestContext.Current.CancellationToken);
 
         passages.ShouldBeEmpty();
     }
@@ -55,14 +70,22 @@ public class CurrentPassagesTests
     [Fact]
     public async Task When_the_nearest_chunks_are_left_out_the_search_reaches_further_until_it_has_the_count()
     {
-        List<Article> awaiting = [.. Enumerable.Range(0, 8).Select(number => Awaiting($"Awaiting {number}", "Being indexed."))];
-        List<Article> current = [.. Enumerable.Range(0, 6).Select(number => Indexed($"Current {number}", "Answers it."))];
+        List<Article> awaiting = [.. Enumerable.Range(0, 8).Select(number => Awaiting(
+            $"Awaiting {number}",
+            "Being indexed."))];
+        List<Article> current = [.. Enumerable.Range(0, 6).Select(number => Indexed(
+            $"Current {number}",
+            "Answers it."))];
         var search = new FakeSearch([
             .. awaiting.Select((article, number) => Chunk(article, $"Awaiting {number}", "Being indexed.")),
             .. current.Select((article, number) => Chunk(article, $"Current {number}", "Answers it.")),
         ]);
 
-        var passages = await CurrentPassages.NearestAsync(search.SearchAsync, Articles([.. awaiting, .. current]), 5, TestContext.Current.CancellationToken);
+        var passages = await CurrentPassages.NearestAsync(
+            search.SearchAsync,
+            Articles([.. awaiting, .. current]),
+            5,
+            TestContext.Current.CancellationToken);
 
         passages.Select(passage => passage.Article).ShouldBe(current.Take(5).Select(article => article.Id));
         search.Requested.ShouldBe([5, 10, 20]);
@@ -73,29 +96,43 @@ public class CurrentPassagesTests
     {
         var awaiting = Awaiting("Awaiting", "Being indexed.");
         var current = Indexed("Current", "Answers it.");
-        var search = new FakeSearch([Chunk(awaiting, "Awaiting", "Being indexed."), Chunk(current, "Current", "Answers it.")]);
+        var search = new FakeSearch([Chunk(
+            awaiting,
+            "Awaiting",
+            "Being indexed."), Chunk(current, "Current", "Answers it.")]);
 
-        var passages = await CurrentPassages.NearestAsync(search.SearchAsync, Articles(awaiting, current), 5, TestContext.Current.CancellationToken);
+        var passages = await CurrentPassages.NearestAsync(
+            search.SearchAsync,
+            Articles(awaiting, current),
+            5,
+            TestContext.Current.CancellationToken);
 
         passages.ShouldHaveSingleItem().Article.ShouldBe(current.Id);
         search.Requested.ShouldBe([5]);
     }
 
-    private static Article Indexed(string title, string body)
+    private static Article Indexed(
+        string title,
+        string body)
     {
         var article = Awaiting(title, body);
         article.MarkIndexed();
         return article;
     }
 
-    private static Article Awaiting(string title, string body)
+    private static Article Awaiting(
+        string title,
+        string body)
     {
         var article = Article.Write(ArticleId.New(), title, body, WrittenAt).Value;
         article.Publish(WrittenAt).IsSuccess.ShouldBeTrue();
         return article;
     }
 
-    private static IndexedChunk Chunk(Article article, string title, string body) =>
+    private static IndexedChunk Chunk(
+        Article article,
+        string title,
+        string body) =>
         new(ArticleChunks.Key(article.Id, 0), ArticleChunks.Of(title, body).ShouldHaveSingleItem());
 
     /// <summary>The articles table as it stands: every article the test holds, whatever its state, looked up by id.</summary>
@@ -107,7 +144,9 @@ public class CurrentPassagesTests
     {
         public List<int> Requested { get; } = [];
 
-        public Task<IReadOnlyList<IndexedChunk>> SearchAsync(int count, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<IndexedChunk>> SearchAsync(
+            int count,
+            CancellationToken cancellationToken)
         {
             Requested.Add(count);
             return Task.FromResult<IReadOnlyList<IndexedChunk>>([.. chunks.Take(count)]);

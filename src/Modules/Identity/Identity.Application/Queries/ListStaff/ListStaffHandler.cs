@@ -8,7 +8,9 @@ namespace FabricPilot.Modules.Identity.Application.Queries.ListStaff;
 public sealed class ListStaffHandler(IStaffDirectory staff)
     : IQueryHandler<ListStaff, Result<PagedResult<StaffMemberDto>, ApiError>>
 {
-    public async Task<Result<PagedResult<StaffMemberDto>, ApiError>> HandleAsync(ListStaff query, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<StaffMemberDto>, ApiError>> HandleAsync(
+        ListStaff query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 

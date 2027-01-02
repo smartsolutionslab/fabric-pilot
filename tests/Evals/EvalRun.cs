@@ -9,8 +9,9 @@ namespace FabricPilot.Evals;
 
 /// <summary>
 /// Runs the use cases: the model answers every example, and every answer is scored for relevance, for groundedness
-/// where the example supplies context, by the project's own checks, and for its sources where the example expects some. The judge scores the judged metrics. Every
-/// result is written to the results directory under the execution's name, for <c>dotnet aieval report</c>.
+/// where the example supplies context, by the project's own checks, and for its sources where the example expects some.
+/// The judge scores the judged metrics. Every result is written to the results directory under the execution's name, for
+/// <c>dotnet aieval report</c>.
 /// </summary>
 public static class EvalRun
 {
@@ -41,26 +42,19 @@ public static class EvalRun
         // defaults apply instead.
         var judgeConfiguration = new ChatConfiguration(judge.AsBuilder().ConfigureOptions(WithoutSamplingOptions).Build());
         Dictionary<(bool Grounded, bool Sourced), ReportingConfiguration> reporting = [];
-        ReportingConfiguration For(bool grounded, bool sourced)
+        ReportingConfiguration For(
+            bool grounded,
+            bool sourced)
         {
-            if (!reporting.TryGetValue((grounded, sourced), out var configuration))
-            {
-                List<IEvaluator> evaluators = [new RelevanceEvaluator()];
-                if (grounded)
-                {
-                    evaluators.Add(new GroundednessEvaluator());
-                }
+            if (reporting.TryGetValue((grounded, sourced), out var configured)) return configured;
 
-                evaluators.Add(new AnsweredEvaluator());
-                if (sourced)
-                {
-                    evaluators.Add(new SourcesEvaluator());
-                }
-
-                configuration = Reporting(resultsDirectory, executionName, judgeConfiguration, [.. evaluators]);
-                reporting[(grounded, sourced)] = configuration;
-            }
-
+            var evaluators = Evaluators(grounded, sourced);
+            var configuration = Reporting(
+                resultsDirectory,
+                executionName,
+                judgeConfiguration,
+                evaluators);
+            reporting[(grounded, sourced)] = configuration;
             return configuration;
         }
 
@@ -85,8 +79,13 @@ public static class EvalRun
 
                 await using var scenario = await For(groundingContext is not null, expectedSources is not null)
                     .CreateScenarioRunAsync(useCase.Name, example, cancellationToken: cancellationToken);
+                var question = new ChatMessage(ChatRole.User, input);
                 var response = await useCase.Answer(model, current, cancellationToken);
-                var result = await scenario.EvaluateAsync([new ChatMessage(ChatRole.User, input)], response, context, cancellationToken);
+                var result = await scenario.EvaluateAsync(
+                    [question],
+                    response,
+                    context,
+                    cancellationToken);
 
                 foreach (var metric in result.Metrics.Values)
                 {
@@ -111,6 +110,34 @@ public static class EvalRun
         options.TopP = null;
     }
 
-    private static ReportingConfiguration Reporting(string resultsDirectory, string executionName, ChatConfiguration judge, params IEvaluator[] evaluators) =>
-        DiskBasedReportingConfiguration.Create(resultsDirectory, evaluators, judge, enableResponseCaching: false, executionName: executionName);
+    private static IEvaluator[] Evaluators(
+        bool grounded,
+        bool sourced)
+    {
+        List<IEvaluator> evaluators = [new RelevanceEvaluator()];
+        if (grounded)
+        {
+            evaluators.Add(new GroundednessEvaluator());
+        }
+
+        evaluators.Add(new AnsweredEvaluator());
+        if (sourced)
+        {
+            evaluators.Add(new SourcesEvaluator());
+        }
+
+        return [.. evaluators];
+    }
+
+    private static ReportingConfiguration Reporting(
+        string resultsDirectory,
+        string executionName,
+        ChatConfiguration judge,
+        params IEvaluator[] evaluators) =>
+        DiskBasedReportingConfiguration.Create(
+            resultsDirectory,
+            evaluators,
+            judge,
+            enableResponseCaching: false,
+            executionName: executionName);
 }

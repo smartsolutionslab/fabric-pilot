@@ -26,7 +26,10 @@ public sealed class SuggestedAnswerEndpoints : IEndpoint
             .RequireAuthorization(KnowledgePolicyNames.SuggestAnswers);
     }
 
-    private static async Task<Results<Ok<SuggestedAnswerDto>, ProblemHttpResult>> SuggestAsync(SuggestionRequest request, IDispatcher dispatcher, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<SuggestedAnswerDto>, ProblemHttpResult>> SuggestAsync(
+        SuggestionRequest request,
+        IDispatcher dispatcher,
+        CancellationToken cancellationToken)
     {
         Ensure.That(request).IsNotNull();
 

@@ -23,8 +23,8 @@ public sealed class FakeEmbeddingsServer : IAsyncDisposable
     private readonly HttpListener listener = new();
     private readonly FakeEmbeddingGenerator generator = new(VectorTables.Dimensions);
     private readonly CancellationTokenSource stopping = new();
-    private readonly ConcurrentDictionary<string, HeldEmbeddings> held = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, FakeChatClient> chats = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, HeldEmbeddings> held = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly ConcurrentDictionary<string, Answering> chats = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Task serving;
 
     public FakeEmbeddingsServer()
@@ -52,12 +52,16 @@ public sealed class FakeEmbeddingsServer : IAsyncDisposable
 
     /// <summary>
     /// Answers every chat request whose messages contain the word with the client, which keeps what it was asked, until
-    /// the returned registration is disposed. A word no other test uses keeps tests that run at the same time apart.
+    /// the returned registration is disposed. A word no other test uses keeps tests that run at the same time apart. A
+    /// later registration for the same word replaces this one, and disposing this one then leaves the later one in place.
     /// </summary>
-    public IDisposable Answer(string word, FakeChatClient model)
+    public IDisposable Answer(
+        string word,
+        FakeChatClient model)
     {
-        chats[word] = model;
-        return new Registration(() => chats.TryRemove(word, out _));
+        var answering = new Answering(model);
+        chats[word] = answering;
+        return new Registration(() => chats.TryRemove(new KeyValuePair<string, Answering>(word, answering)));
     }
 
     public async ValueTask DisposeAsync()
@@ -85,12 +89,11 @@ public sealed class FakeEmbeddingsServer : IAsyncDisposable
             _ => [],
         };
 
-    private static JsonNode Encoded(ReadOnlyMemory<float> vector, bool base64)
+    private static JsonNode Encoded(
+        ReadOnlyMemory<float> vector,
+        bool base64)
     {
-        if (!base64)
-        {
-            return Vector(vector);
-        }
+        if (!base64) return Vector(vector);
 
         var bytes = new byte[vector.Length * sizeof(float)];
         Buffer.BlockCopy(vector.ToArray(), 0, bytes, 0, bytes.Length);
@@ -115,7 +118,10 @@ public sealed class FakeEmbeddingsServer : IAsyncDisposable
             _ => ChatRole.User,
         };
 
-    private static JsonObject Completion(string kind, string model, JsonObject choice) =>
+    private static JsonObject Completion(
+        string kind,
+        string model,
+        JsonObject choice) =>
         new()
         {
             ["id"] = "chatcmpl-fake",
@@ -147,9 +153,28 @@ public sealed class FakeEmbeddingsServer : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Answers the request and closes the response, which keeps the connection open for the client's next request.
+    /// Disposing it instead would drop the connection it has just answered as kept open: the client's next request on
+    /// it, sent before the client sees it closed, ends without an answer. A request that fails is aborted.
+    /// </summary>
     private async Task AnswerAsync(HttpListenerContext context)
     {
-        using var response = context.Response;
+        try
+        {
+            await RespondAsync(context);
+            context.Response.Close();
+        }
+        catch
+        {
+            context.Response.Abort();
+            throw;
+        }
+    }
+
+    private async Task RespondAsync(HttpListenerContext context)
+    {
+        var response = context.Response;
         if (context.Request.HttpMethod == "POST" && context.Request.Url?.AbsolutePath.TrimEnd('/') == "/v1/chat/completions")
         {
             await ChatAsync(context.Request, response);
@@ -192,12 +217,16 @@ public sealed class FakeEmbeddingsServer : IAsyncDisposable
         await JsonSerializer.SerializeAsync(response.OutputStream, answer);
     }
 
-    private async Task ChatAsync(HttpListenerRequest request, HttpListenerResponse response)
+    private async Task ChatAsync(
+        HttpListenerRequest request,
+        HttpListenerResponse response)
     {
         var body = await JsonNode.ParseAsync(request.InputStream) ?? new JsonObject();
         List<ChatMessage> messages = [.. (body["messages"] as JsonArray ?? []).Select(message =>
             new ChatMessage(Role(message?["role"]?.GetValue<string>()), Text(message?["content"])))];
-        var model = chats.FirstOrDefault(chat => messages.Any(message => message.Text.Contains(chat.Key, StringComparison.OrdinalIgnoreCase))).Value;
+        var model = chats.FirstOrDefault(chat => messages.Any(message => message.Text.Contains(
+            chat.Key,
+            StringComparison.OrdinalIgnoreCase))).Value?.Model;
         if (model is null)
         {
             response.StatusCode = (int)HttpStatusCode.NotFound;
@@ -209,32 +238,35 @@ public sealed class FakeEmbeddingsServer : IAsyncDisposable
         response.StatusCode = (int)HttpStatusCode.OK;
         if (body["stream"]?.GetValue<bool>() != true)
         {
-            response.ContentType = "application/json";
-            await JsonSerializer.SerializeAsync(response.OutputStream, Completion("chat.completion", name, new JsonObject
+            var choice = new JsonObject
             {
                 ["index"] = 0,
                 ["message"] = new JsonObject { ["role"] = "assistant", ["content"] = answer },
                 ["finish_reason"] = "stop",
-            }));
+            };
+            response.ContentType = "application/json";
+            await JsonSerializer.SerializeAsync(response.OutputStream, Completion("chat.completion", name, choice));
             return;
         }
 
         // Streamed, the answer comes as server-sent events: one chunk with the text, one that finishes, then [DONE].
         response.ContentType = "text/event-stream";
+        var text = new JsonObject
+        {
+            ["index"] = 0,
+            ["delta"] = new JsonObject { ["role"] = "assistant", ["content"] = answer },
+            ["finish_reason"] = null,
+        };
+        var finish = new JsonObject
+        {
+            ["index"] = 0,
+            ["delta"] = new JsonObject(),
+            ["finish_reason"] = "stop",
+        };
         JsonObject[] chunks =
         [
-            Completion("chat.completion.chunk", name, new JsonObject
-            {
-                ["index"] = 0,
-                ["delta"] = new JsonObject { ["role"] = "assistant", ["content"] = answer },
-                ["finish_reason"] = null,
-            }),
-            Completion("chat.completion.chunk", name, new JsonObject
-            {
-                ["index"] = 0,
-                ["delta"] = new JsonObject(),
-                ["finish_reason"] = "stop",
-            }),
+            Completion("chat.completion.chunk", name, text),
+            Completion("chat.completion.chunk", name, finish),
         ];
         var events = string.Concat(chunks.Select(chunk => $"data: {chunk.ToJsonString()}\n\n")) + "data: [DONE]\n\n";
         await response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(events));
@@ -261,6 +293,12 @@ public sealed class FakeEmbeddingsServer : IAsyncDisposable
             await released.Task;
             Interlocked.Decrement(ref waiting);
         }
+    }
+
+    /// <summary>One registration's answer: compared by reference, so a registration removes only the answer it installed.</summary>
+    private sealed class Answering(FakeChatClient model)
+    {
+        public FakeChatClient Model { get; } = model;
     }
 
     /// <summary>A registration that ends when it is disposed.</summary>

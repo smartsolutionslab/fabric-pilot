@@ -9,6 +9,21 @@ public sealed class DomainErrorsCarryNoHttp : IArchitectureRule
 
     public string Description => "A module's Domain project knows no HTTP: no type there is or returns an ApiError.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Domain");
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Domain/PlantedErrors.cs",
+        """
+        using FabricPilot.Kernel;
+
+        namespace FabricPilot.Modules.Planted.Domain;
+
+        public static class PlantedErrors
+        {
+            public static ApiError? Find() => null;
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -37,10 +52,7 @@ public sealed class DomainErrorsCarryNoHttp : IArchitectureRule
     {
         for (var current = type; current is not null; current = current.BaseType)
         {
-            if (current.FullName == ApiError)
-            {
-                return true;
-            }
+            if (current.FullName == ApiError) return true;
         }
 
         return false;

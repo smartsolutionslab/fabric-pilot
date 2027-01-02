@@ -32,33 +32,48 @@ public sealed class ManageArticleEndpoints : IEndpoint
         articles.MapPut("/{articleId:guid}", EditAsync)
             .RequireAuthorization(KnowledgePolicyNames.WriteSharedRecords)
             .WritesSharedRecords();
-        articles.MapPost("/{articleId:guid}/publish", async (Guid articleId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                (await dispatcher.SendAsync(new PublishArticle(articleId), cancellationToken)).ToHttpResult(_ => TypedResults.NoContent()))
+        articles.MapPost(
+            "/{articleId:guid}/publish",
+            async (Guid articleId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                    (await dispatcher.SendAsync(
+                        new PublishArticle(articleId),
+                        cancellationToken)).ToHttpAnswer(_ => TypedResults.NoContent()))
             .RequireAuthorization(KnowledgePolicyNames.WriteSharedRecords)
             .WritesSharedRecords();
 
         // The staff who write the base read its drafts too; nobody else does, so the same policy guards the reads.
         articles.MapGet("/manage", ListAsync)
             .RequireAuthorization(KnowledgePolicyNames.WriteSharedRecords);
-        articles.MapGet("/manage/{articleId:guid}", async (Guid articleId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                (await dispatcher.QueryAsync(new GetArticle(articleId), cancellationToken)).ToHttpResult())
+        articles.MapGet(
+            "/manage/{articleId:guid}",
+            async (Guid articleId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                    (await dispatcher.QueryAsync(new GetArticle(articleId), cancellationToken)).ToHttpResult())
             .RequireAuthorization(KnowledgePolicyNames.WriteSharedRecords);
     }
 
-    private static async Task<Results<Created<Guid>, ProblemHttpResult>> WriteAsync(ArticleContent content, IDispatcher dispatcher, CancellationToken cancellationToken)
+    private static async Task<Results<Created<Guid>, ProblemHttpResult>> WriteAsync(
+        ArticleContent content,
+        IDispatcher dispatcher,
+        CancellationToken cancellationToken)
     {
         Ensure.That(content).IsNotNull();
 
         var result = await dispatcher.SendAsync(new WriteArticle(content.Title, content.Body), cancellationToken);
-        return result.ToHttpResult(id => TypedResults.Created($"/knowledge/articles/manage/{id}", id));
+        return result.ToHttpAnswer(id => TypedResults.Created($"/knowledge/articles/manage/{id}", id));
     }
 
-    private static async Task<Results<NoContent, ProblemHttpResult>> EditAsync(Guid articleId, ArticleContent content, IDispatcher dispatcher, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, ProblemHttpResult>> EditAsync(
+        Guid articleId,
+        ArticleContent content,
+        IDispatcher dispatcher,
+        CancellationToken cancellationToken)
     {
         Ensure.That(content).IsNotNull();
 
-        var result = await dispatcher.SendAsync(new EditArticle(articleId, content.Title, content.Body), cancellationToken);
-        return result.ToHttpResult(_ => TypedResults.NoContent());
+        var result = await dispatcher.SendAsync(
+            new EditArticle(articleId, content.Title, content.Body),
+            cancellationToken);
+        return result.ToHttpAnswer(_ => TypedResults.NoContent());
     }
 
     /// <summary>Every article, drafts included; the latest change first unless the caller names a field.</summary>

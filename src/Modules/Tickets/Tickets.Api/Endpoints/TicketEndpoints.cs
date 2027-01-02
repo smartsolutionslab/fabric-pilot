@@ -54,8 +54,10 @@ public sealed class TicketEndpoints : IEndpoint
             .AcrossTenants();
 
         // One of them, with its description and tenant, for staff to answer and triage: read only, as the queue.
-        tickets.MapGet("/all-tenants/{ticketId:guid}", async (Guid ticketId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new GetStaffTicket(ticketId), cancellationToken)).ToHttpResult())
+        tickets.MapGet(
+            "/all-tenants/{ticketId:guid}",
+            async (Guid ticketId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(new GetStaffTicket(ticketId), cancellationToken)).ToHttpResult())
             .RequireAuthorization(TicketsPolicyNames.ReadAllTenants)
             .AcrossTenants();
 
@@ -66,13 +68,20 @@ public sealed class TicketEndpoints : IEndpoint
         tickets.MapPut("/{tenant}/{ticketId:guid}/assignee", AssignAsync)
             .RequireAuthorization(TicketsPolicyNames.WriteForTenants)
             .ForTenant();
-        tickets.MapGet("/{ticketId:guid}", async (Guid ticketId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new GetTicket(ticketId), cancellationToken)).ToHttpResult())
+        tickets.MapGet(
+            "/{ticketId:guid}",
+            async (Guid ticketId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(new GetTicket(ticketId), cancellationToken)).ToHttpResult())
             .RequireAuthorization(TicketsPolicyNames.RaiseAndRead);
-        tickets.MapGet("/{ticketId:guid}/attachments/{attachmentId:guid}", async (Guid ticketId, Guid attachmentId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new DownloadAttachment(ticketId, attachmentId), cancellationToken))
-                // Always a download, never shown inline: an uploaded page must not run in the portal's origin.
-                .ToHttpResult(download => TypedResults.Stream(download.Content, "application/octet-stream", download.FileName)))
+        tickets.MapGet(
+            "/{ticketId:guid}/attachments/{attachmentId:guid}",
+            async (Guid ticketId, Guid attachmentId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(new DownloadAttachment(ticketId, attachmentId), cancellationToken))
+                    // Always a download, never shown inline: an uploaded page must not run in the portal's origin.
+                    .ToHttpAnswer(download => TypedResults.Stream(
+                        download.Content,
+                        "application/octet-stream",
+                        download.FileName)))
             .Produces<Stream>(StatusCodes.Status200OK, "application/octet-stream")
             .RequireAuthorization(TicketsPolicyNames.RaiseAndRead);
     }
@@ -112,7 +121,11 @@ public sealed class TicketEndpoints : IEndpoint
             string.IsNullOrEmpty(tenant) ? Option<string>.None : Option<string>.Some(tenant),
             status is { } named ? Option<TicketStatus>.Some(named) : Option<TicketStatus>.None,
             priority is { } urgency ? Option<TicketPriority>.Some(urgency) : Option<TicketPriority>.None);
-        var listTriageTickets = new ListTriageTickets(page ?? Page.First, pageSize ?? PageSize.Default, sorting, filter);
+        var listTriageTickets = new ListTriageTickets(
+            page ?? Page.First,
+            pageSize ?? PageSize.Default,
+            sorting,
+            filter);
         return (await dispatcher.QueryAsync(listTriageTickets, cancellationToken)).ToHttpResult();
     }
 
@@ -126,7 +139,7 @@ public sealed class TicketEndpoints : IEndpoint
         Ensure.That(change).IsNotNull();
 
         var result = await dispatcher.SendAsync(new ChangeTicketStatus(ticketId, change.Status), cancellationToken);
-        return result.ToHttpResult(_ => TypedResults.NoContent());
+        return result.ToHttpAnswer(_ => TypedResults.NoContent());
     }
 
     /// <summary>In the route's tenant, as <see cref="ChangeStatusAsync"/>.</summary>
@@ -139,7 +152,7 @@ public sealed class TicketEndpoints : IEndpoint
         Ensure.That(assignment).IsNotNull();
 
         var result = await dispatcher.SendAsync(new AssignTicket(ticketId, assignment.Assignee), cancellationToken);
-        return result.ToHttpResult(_ => TypedResults.NoContent());
+        return result.ToHttpAnswer(_ => TypedResults.NoContent());
     }
 
     private static async Task<Results<Created<Guid>, ProblemHttpResult>> RaiseAsync(
@@ -162,8 +175,10 @@ public sealed class TicketEndpoints : IEndpoint
                 files.Add(new NewAttachment(file.FileName, file.ContentType, file.Length, content));
             }
 
-            var result = await dispatcher.SendAsync(new RaiseTicket(subject, description, priority, CustomerClaims.Of(user), files), cancellationToken);
-            return result.ToHttpResult(id => TypedResults.Created($"/tickets/tickets/{id}", id));
+            var result = await dispatcher.SendAsync(
+                new RaiseTicket(subject, description, priority, CustomerClaims.Of(user), files),
+                cancellationToken);
+            return result.ToHttpAnswer(id => TypedResults.Created($"/tickets/tickets/{id}", id));
         }
         finally
         {

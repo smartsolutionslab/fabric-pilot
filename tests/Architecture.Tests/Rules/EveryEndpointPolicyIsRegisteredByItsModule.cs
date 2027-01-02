@@ -1,12 +1,9 @@
 using System.Reflection;
 using FabricPilot.BuildingBlocks.Modules;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -26,6 +23,36 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
 
     public string Description => "Every policy a module's endpoint names is registered by that module's IModulePolicies, and by no other module.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        MappedHosts.EndpointsOf(model, EntryPoints).And(RuleScope.OfModules(model, "Api"));
+
+    private static IReadOnlyList<Type> EntryPoints => [typeof(Program)];
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Api/PlantedModule.cs",
+        """
+        using FabricPilot.BuildingBlocks.Modules;
+        using Microsoft.AspNetCore.Builder;
+        using Microsoft.AspNetCore.Routing;
+        using Microsoft.Extensions.Configuration;
+        using Microsoft.Extensions.DependencyInjection;
+
+        namespace FabricPilot.Modules.Planted.Api;
+
+        public sealed class PlantedModule : IModule
+        {
+            public void AddServices(IServiceCollection services, IConfiguration configuration)
+            {
+            }
+
+            public void MapEndpoints(IEndpointRouteBuilder endpoints) =>
+                endpoints.MapGroup("/planted")
+                    .MapModuleEndpoints<PlantedModule>()
+                    .MapGet("/", () => "planted")
+                    .RequireAuthorization("planted.read");
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -34,22 +61,23 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
             .Where(assembly => Module(assembly) is not null)
             .ToDictionary(assembly => Module(assembly)!, Policies, StringComparer.Ordinal);
 
-        return [.. Unregistered(Environments.Development, policies)
-            .Concat(Unregistered(Environments.Production, policies))
+        return [.. Unregistered(model, Environments.Development, policies)
+            .Concat(Unregistered(model, Environments.Production, policies))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
     }
 
-    private static List<string> Unregistered(string environment, Dictionary<string, AuthorizationOptions> policies)
+    private static List<string> Unregistered(
+        ArchitectureModel model,
+        string environment,
+        Dictionary<string, AuthorizationOptions> policies)
     {
-        using var host = new MappedHost(environment);
+        var endpoints = model.HostsOf(EntryPoints, environment)
+            .SelectMany(services => services.GetRequiredService<EndpointDataSource>().Endpoints);
         List<string> violations = [];
-        foreach (var endpoint in host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
+        foreach (var endpoint in endpoints.OfType<RouteEndpoint>())
         {
-            if (endpoint.Metadata.GetMetadata<MethodInfo>()?.DeclaringType?.Assembly is not { } assembly || Module(assembly) is not { } owner)
-            {
-                continue;
-            }
+            if (MappedHosts.MappedBy(endpoint) is not { } assembly || Module(assembly) is not { } owner) continue;
 
             foreach (var policy in endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(data => data.Policy).OfType<string>())
             {
@@ -58,9 +86,13 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
                     violations.Add($"{Name(endpoint)} requires the policy {policy}, which the module {owner} does not register.");
                 }
 
-                violations.AddRange(policies
-                    .Where(other => other.Key != owner && other.Value.GetPolicy(policy) is not null)
-                    .Select(other => $"{Name(endpoint)} requires the policy {policy}, which the module {other.Key} registers too; name a module's policies <module>.<permission>."));
+                foreach (var (module, registered) in policies)
+                {
+                    if (module != owner && registered.GetPolicy(policy) is not null)
+                    {
+                        violations.Add($"{Name(endpoint)} requires the policy {policy}, which the module {module} registers too; name a module's policies <module>.<permission>.");
+                    }
+                }
             }
         }
 
@@ -71,7 +103,9 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
     private static string? Module(Assembly assembly)
     {
         var name = assembly.GetName().Name!;
-        return name.StartsWith(ModulePrefix, StringComparison.Ordinal) && name.EndsWith(ApiSuffix, StringComparison.Ordinal)
+        return name.StartsWith(
+            ModulePrefix,
+            StringComparison.Ordinal) && name.EndsWith(ApiSuffix, StringComparison.Ordinal)
             ? name[ModulePrefix.Length..^ApiSuffix.Length]
             : null;
     }
@@ -97,21 +131,5 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
         var methods = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [];
         var route = "/" + endpoint.RoutePattern.RawText?.TrimStart('/');
         return methods.Count == 0 ? route : $"{string.Join(',', methods)} {route}";
-    }
-
-    /// <summary>
-    /// The host with every endpoint mapped but nothing started: no hosted service runs, so the configuration Aspire
-    /// would provide only has to be present, never reachable.
-    /// </summary>
-    private sealed class MappedHost(string environment) : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment(environment);
-            builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", "amqp://localhost");
-            builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
-        }
     }
 }

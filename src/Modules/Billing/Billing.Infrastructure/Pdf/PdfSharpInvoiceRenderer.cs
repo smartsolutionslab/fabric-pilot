@@ -119,18 +119,27 @@ public sealed class PdfSharpInvoiceRenderer : IInvoicePdfRenderer
 
         public bool Fits(double height) => top + height <= Bottom;
 
-        public void Write(XFont font, string text, double advance)
+        public void Write(
+            XFont font,
+            string text,
+            double advance)
         {
             graphics.DrawString(text, font, XBrushes.Black, new XPoint(Margin, top + font.Size));
             top += advance;
         }
 
         /// <summary>At the font's size if it fits between the margins, or at the smaller size at which it does.</summary>
-        public void WriteFitted(XFont font, string text, double advance)
+        public void WriteFitted(
+            XFont font,
+            string text,
+            double advance)
         {
             var width = graphics.MeasureString(text, font).Width;
             var available = Right - Margin;
-            Write(width <= available ? font : new XFont(FontFamily, font.Size * available / width, font.Style), text, advance);
+            Write(
+                width <= available ? font : new XFont(FontFamily, font.Size * available / width, font.Style),
+                text,
+                advance);
         }
 
         public void TableHeading(string currency)
@@ -145,7 +154,11 @@ public sealed class PdfSharpInvoiceRenderer : IInvoicePdfRenderer
         }
 
         /// <summary>The description first, so the text reads description, quantity, unit price, amount.</summary>
-        public void Row(IReadOnlyList<string> description, string quantity, string unitPrice, string amount)
+        public void Row(
+            IReadOnlyList<string> description,
+            string quantity,
+            string unitPrice,
+            string amount)
         {
             var first = top;
             foreach (var text in description)
@@ -172,7 +185,10 @@ public sealed class PdfSharpInvoiceRenderer : IInvoicePdfRenderer
         }
 
         /// <summary>The text in lines no wider than <paramref name="width"/>, broken between words, or inside a word too long for a line.</summary>
-        public List<string> Wrap(string text, XFont font, double width)
+        public List<string> Wrap(
+            string text,
+            XFont font,
+            double width)
         {
             List<string> lines = [];
             var current = string.Empty;
@@ -210,10 +226,19 @@ public sealed class PdfSharpInvoiceRenderer : IInvoicePdfRenderer
 
         public void Dispose() => graphics.Dispose();
 
-        private void Left(XFont font, string text) =>
+        private void Left(
+            XFont font,
+            string text) =>
             graphics.DrawString(text, font, XBrushes.Black, new XPoint(Margin, top + font.Size));
 
-        private void RightAligned(XFont font, string text, double right) =>
-            graphics.DrawString(text, font, XBrushes.Black, new XPoint(right - graphics.MeasureString(text, font).Width, top + font.Size));
+        private void RightAligned(
+            XFont font,
+            string text,
+            double right) =>
+            graphics.DrawString(
+                text,
+                font,
+                XBrushes.Black,
+                new XPoint(right - graphics.MeasureString(text, font).Width, top + font.Size));
     }
 }

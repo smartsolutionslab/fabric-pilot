@@ -12,7 +12,11 @@ public sealed class TicketsDbContextFactory : IDesignTimeDbContextFactory<Ticket
         const string connectionString = "Server=localhost";
         const string schema = TicketsDbContext.Schema;
         var options = new DbContextOptionsBuilder<TicketsDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new TicketsDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new TicketsDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

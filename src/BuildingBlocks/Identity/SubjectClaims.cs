@@ -1,0 +1,50 @@
+using System.Security.Claims;
+
+namespace FabricPilot.BuildingBlocks.Identity;
+
+/// <summary>
+/// The person an access token names: its subject (<c>sub</c>), or the <see cref="ClaimTypes.NameIdentifier"/> the token
+/// handler maps it to, when it is a Guid other than the empty one. Anything else names no person.
+/// </summary>
+public static class SubjectClaims
+{
+    private const string ClientClaim = "client_id";
+
+    private const string UserNameClaim = "preferred_username";
+
+    private const string ServiceAccountPrefix = "service-account-";
+
+    private static readonly string[] Types = ["sub", ClaimTypes.NameIdentifier];
+
+    extension(ClaimsPrincipal user)
+    {
+        /// <summary>
+        /// Whether the token is an application's own, which names no person: Keycloak's client-credentials grant issues
+        /// it for the client's service account, whose user is <c>service-account-&lt;client&gt;</c>, with the client in
+        /// <c>client_id</c>. A person's token has neither.
+        /// </summary>
+        public bool IsApplication()
+        {
+            Ensure.That(user).IsNotNull();
+
+            return user.FindAll(ClientClaim).Any(client => !string.IsNullOrWhiteSpace(client.Value))
+                || user.FindAll(UserNameClaim).Any(name =>
+                    name.Value.StartsWith(ServiceAccountPrefix, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>The person the token names, or null when it names none, as an application's own.</summary>
+        public Guid? SubjectId()
+        {
+            Ensure.That(user).IsNotNull();
+
+            if (user.IsApplication()) return null;
+
+            var subject = Types
+                .Select(type => user.FindFirst(type)?.Value)
+                .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+            if (Guid.TryParse(subject, out var person) && person != Guid.Empty) return person;
+
+            return null;
+        }
+    }
+}

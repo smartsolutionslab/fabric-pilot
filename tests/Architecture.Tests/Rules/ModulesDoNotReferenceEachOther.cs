@@ -6,6 +6,22 @@ public sealed class ModulesDoNotReferenceEachOther : IArchitectureRule
 
     public string Description => "No module references another module's assemblies.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe
+        .Planting(
+            "src/Modules/Planted/Planted.Domain/PlantedRecord.cs",
+            """
+            using FabricPilot.Modules.Other.Domain;
+
+            namespace FabricPilot.Modules.Planted.Domain;
+
+            public sealed record PlantedRecord(OtherRecord Other);
+            """)
+        .With(
+            "src/Modules/Other/Other.Domain/OtherRecord.cs",
+            "namespace FabricPilot.Modules.Other.Domain; public sealed record OtherRecord;");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

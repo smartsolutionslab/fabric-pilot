@@ -17,8 +17,12 @@ public class ListTenantAdminsTests
         var user = DirectoryUsers.User(DirectoryUsers.NewId(), TenantB, "customer-user");
         var otherAdmin = DirectoryUsers.User(DirectoryUsers.NewId(), TenantB, "customer-admin");
         var directory = DirectoryUsers.Knowing(admin, user, otherAdmin);
-        directory.TenantExistsAsync(Arg.Is<TenantGroup>(group => group.Path == "/tenants/tenant-b"), Arg.Any<CancellationToken>()).Returns(true);
-        directory.ListMembersAsync(Arg.Is<TenantGroup>(group => group.Path == "/tenants/tenant-b"), Arg.Any<CancellationToken>())
+        directory.TenantExistsAsync(
+            Arg.Is<TenantGroup>(group => group.Path == "/tenants/tenant-b"),
+            Arg.Any<CancellationToken>()).Returns(true);
+        directory.ListMembersAsync(
+            Arg.Is<TenantGroup>(group => group.Path == "/tenants/tenant-b"),
+            Arg.Any<CancellationToken>())
             .Returns([admin.Id, user.Id, otherAdmin.Id]);
 
         var result = await Handle(directory, new ListTenantAdmins("tenant-b", Page.First, PageSize.Default));
@@ -43,6 +47,8 @@ public class ListTenantAdminsTests
         await directory.DidNotReceiveWithAnyArgs().ListMembersAsync(default!, TestContext.Current.CancellationToken);
     }
 
-    private static Task<Result<PagedResult<TenantUserDto>, ApiError>> Handle(ITenantUserDirectory directory, ListTenantAdmins query) =>
+    private static Task<Result<PagedResult<TenantUserDto>, ApiError>> Handle(
+        ITenantUserDirectory directory,
+        ListTenantAdmins query) =>
         new ListTenantAdminsHandler(directory).HandleAsync(query, TestContext.Current.CancellationToken);
 }

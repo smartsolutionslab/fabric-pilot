@@ -1,3 +1,4 @@
+using FabricPilot.BuildingBlocks.Email;
 using FabricPilot.Modules.Notifications.Application;
 
 namespace FabricPilot.Modules.Notifications.Tests;
@@ -18,7 +19,9 @@ internal sealed class RecordingEmailSender : IEmailSender
     /// <summary>Runs once, in the middle of the next send: another delivery arriving meanwhile.</summary>
     public Func<Task>? WhileSending { get; set; }
 
-    public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    public async Task SendAsync(
+        EmailMessage message,
+        CancellationToken cancellationToken)
     {
         if (FailsNextSend)
         {

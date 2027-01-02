@@ -5,7 +5,9 @@ namespace FabricPilot.Modules.Notifications.Application.Queries.ListNotices;
 
 public sealed class ListNoticesHandler(INoticeStore notices) : IQueryHandler<ListNotices, Result<PagedResult<NoticeDto>, ApiError>>
 {
-    public async Task<Result<PagedResult<NoticeDto>, ApiError>> HandleAsync(ListNotices query, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<NoticeDto>, ApiError>> HandleAsync(
+        ListNotices query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 

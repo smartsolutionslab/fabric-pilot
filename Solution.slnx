@@ -3,15 +3,19 @@
     <Project Path="src/AppHost/AppHost.csproj" />
     <Project Path="src/BuildingBlocks/BuildingBlocks.csproj" />
     <Project Path="src/Contracts/Contracts.csproj" />
+    <Project Path="src/DataClassification/DataClassification.csproj" />
     <Project Path="src/Kernel/Kernel.csproj" />
     <Project Path="src/ServiceDefaults/ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
     <Project Path="tests/Kernel/Paging.Tests/Paging.Tests.csproj" />
+    <Project Path="tests/Settings.Tests/Settings.Tests.csproj" />
   </Folder>
   <Project Path="tests/Kernel/Absence.Tests/Absence.Tests.csproj" />
+  <Project Path="tests/Identity.Tests/Identity.Tests.csproj" />
   <Project Path="src/MigrationRunner/MigrationRunner.csproj" />
+  <Project Path="tests/AdvisoryLocks.Tests/AdvisoryLocks.Tests.csproj" />
   <Project Path="tests/Kernel/Guards.Tests/Guards.Tests.csproj" />
   <Project Path="tests/Agents.Tests/Agents.Tests.csproj" />
 
@@ -21,6 +25,8 @@
   <Project Path="tests/Rag.Tests/Rag.Tests.csproj" />
   <Project Path="tests/Kernel/Results.Tests/Results.Tests.csproj" />
   <Project Path="tests/Integration.Tests/Integration.Tests.csproj" />
+  <Project Path="tests/Fakes/Fakes.csproj" />
+  <Project Path="tests/Fakes.Tests/Fakes.Tests.csproj" />
   <Project Path="src/Host/Host.csproj" />
   <Project Path="src/BuildingBlocks.Domain/BuildingBlocks.Domain.csproj" />
 </Solution>

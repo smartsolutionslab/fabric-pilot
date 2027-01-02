@@ -7,7 +7,9 @@ public class TicketTests
 {
     private static readonly DateTimeOffset RaisedAt = new(2026, 11, 12, 9, 30, 0, TimeSpan.Zero);
 
-    private static readonly TicketCustomer Customer = new("5b0c1d2e-3f40-4a51-8b62-7c83d94e05f6", "customer@example.com");
+    private static readonly TicketCustomer Customer = new(
+        "5b0c1d2e-3f40-4a51-8b62-7c83d94e05f6",
+        "customer@example.com");
 
     [Fact]
     public void A_ticket_is_raised_with_its_subject_description_priority_and_attachments()
@@ -154,9 +156,19 @@ public class TicketTests
     [Fact]
     public void A_subject_of_the_maximum_length_is_accepted_and_one_longer_is_refused()
     {
-        Raise(TicketId.New(), new string('s', Ticket.MaximumSubjectLength), "Description", TicketPriority.Normal, []).IsSuccess.ShouldBeTrue();
+        Raise(
+            TicketId.New(),
+            new string('s', Ticket.MaximumSubjectLength),
+            "Description",
+            TicketPriority.Normal,
+            []).IsSuccess.ShouldBeTrue();
 
-        var result = Raise(TicketId.New(), new string('s', Ticket.MaximumSubjectLength + 1), "Description", TicketPriority.Normal, []);
+        var result = Raise(
+            TicketId.New(),
+            new string('s', Ticket.MaximumSubjectLength + 1),
+            "Description",
+            TicketPriority.Normal,
+            []);
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Value.ShouldBeOfType<InvalidSubject>();
@@ -176,7 +188,12 @@ public class TicketTests
     [Fact]
     public void A_description_longer_than_the_maximum_is_refused()
     {
-        var result = Raise(TicketId.New(), "Subject", new string('d', Ticket.MaximumDescriptionLength + 1), TicketPriority.Normal, []);
+        var result = Raise(
+            TicketId.New(),
+            "Subject",
+            new string('d', Ticket.MaximumDescriptionLength + 1),
+            TicketPriority.Normal,
+            []);
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Value.ShouldBeOfType<InvalidDescription>();
@@ -185,7 +202,12 @@ public class TicketTests
     [Fact]
     public void A_file_of_exactly_the_size_limit_is_accepted()
     {
-        var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, [File("big.bin", Attachment.MaximumSize)]);
+        var result = Raise(
+            TicketId.New(),
+            "Subject",
+            "Description",
+            TicketPriority.Normal,
+            [File("big.bin", Attachment.MaximumSize)]);
 
         result.IsSuccess.ShouldBeTrue();
     }
@@ -193,7 +215,12 @@ public class TicketTests
     [Fact]
     public void A_file_over_the_size_limit_is_refused_naming_the_file()
     {
-        var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, [File("small.txt", 10), File("huge.iso", Attachment.MaximumSize + 1)]);
+        var result = Raise(
+            TicketId.New(),
+            "Subject",
+            "Description",
+            TicketPriority.Normal,
+            [File("small.txt", 10), File("huge.iso", Attachment.MaximumSize + 1)]);
 
         result.IsFailure.ShouldBeTrue();
         var tooLarge = result.Error.Value.ShouldBeOfType<AttachmentTooLarge>();
@@ -205,7 +232,9 @@ public class TicketTests
     [Fact]
     public void More_attachments_than_the_maximum_are_refused()
     {
-        var files = Enumerable.Range(1, Ticket.MaximumAttachments + 1).Select(number => File($"file{number}.txt", 1)).ToList();
+        var files = Enumerable.Range(
+            1,
+            Ticket.MaximumAttachments + 1).Select(number => File($"file{number}.txt", 1)).ToList();
 
         var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, files);
 
@@ -217,7 +246,9 @@ public class TicketTests
     [InlineData(@"C:\fakepath\report.pdf", "report.pdf")]
     [InlineData("folder/sub/report.pdf", "report.pdf")]
     [InlineData("report.pdf", "report.pdf")]
-    public void An_attachment_keeps_only_the_last_part_of_its_file_name(string given, string kept)
+    public void An_attachment_keeps_only_the_last_part_of_its_file_name(
+        string given,
+        string kept)
     {
         var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, [File(given, 1)]);
 
@@ -238,7 +269,9 @@ public class TicketTests
     [Fact]
     public void An_attachment_whose_file_name_is_too_long_is_refused()
     {
-        var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, [File(new string('n', Attachment.MaximumFileNameLength + 1), 1)]);
+        var file = File(new string('n', Attachment.MaximumFileNameLength + 1), 1);
+
+        var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, [file]);
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Value.ShouldBeOfType<InvalidAttachmentName>();
@@ -247,13 +280,23 @@ public class TicketTests
     [Fact]
     public void An_attachment_without_a_content_type_is_stored_as_octet_stream()
     {
-        var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, [new AttachmentFile(AttachmentId.New(), "notes.txt", " ", 3)]);
+        var file = new AttachmentFile(AttachmentId.New(), "notes.txt", " ", 3);
+
+        var result = Raise(TicketId.New(), "Subject", "Description", TicketPriority.Normal, [file]);
 
         result.Value.Attachments.ShouldHaveSingleItem().ContentType.ShouldBe("application/octet-stream");
     }
 
-    private static AttachmentFile File(string name, long size, string contentType = "application/octet-stream") => new(AttachmentId.New(), name, contentType, size);
+    private static AttachmentFile File(
+        string name,
+        long size,
+        string contentType = "application/octet-stream") => new(AttachmentId.New(), name, contentType, size);
 
-    private static Result<Ticket, TicketError> Raise(TicketId id, string subject, string description, TicketPriority priority, IReadOnlyList<AttachmentFile> attachments) =>
+    private static Result<Ticket, TicketError> Raise(
+        TicketId id,
+        string subject,
+        string description,
+        TicketPriority priority,
+        IReadOnlyList<AttachmentFile> attachments) =>
         Ticket.Raise(id, subject, description, priority, Customer, attachments, RaisedAt);
 }

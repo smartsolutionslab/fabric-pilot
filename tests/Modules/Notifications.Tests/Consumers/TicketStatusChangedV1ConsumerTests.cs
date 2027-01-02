@@ -43,7 +43,9 @@ public class TicketStatusChangedV1ConsumerTests
     [InlineData("InProgress", "in progress")]
     [InlineData("Resolved", "resolved")]
     [InlineData("Closed", "closed")]
-    public async Task The_notice_and_the_email_name_each_status_in_words_a_customer_reads(string status, string words)
+    public async Task The_notice_and_the_email_name_each_status_in_words_a_customer_reads(
+        string status,
+        string words)
     {
         var changed = StatusChanged("tenant-a") with { PreviousStatus = status, Status = status };
 
@@ -61,7 +63,9 @@ public class TicketStatusChangedV1ConsumerTests
     {
         var changed = StatusChanged("tenant-a") with { Status = "WaitingOnCustomer" };
 
-        var failure = await Should.ThrowAsync<InvalidOperationException>(() => Consumer().HandleAsync(changed, TestContext.Current.CancellationToken));
+        var failure = await Should.ThrowAsync<InvalidOperationException>(() => Consumer().HandleAsync(
+            changed,
+            TestContext.Current.CancellationToken));
 
         failure.Message.ShouldContain("WaitingOnCustomer");
         notices.Saved.ShouldBeEmpty();
@@ -86,7 +90,9 @@ public class TicketStatusChangedV1ConsumerTests
         var changed = StatusChanged("tenant-a");
         email.FailsNextSend = true;
 
-        await Should.ThrowAsync<IOException>(() => Consumer().HandleAsync(changed, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<IOException>(() => Consumer().HandleAsync(
+            changed,
+            TestContext.Current.CancellationToken));
         notices.Saved.ShouldHaveSingleItem().Notice.IsEmailed.ShouldBeFalse();
         email.Sent.ShouldBeEmpty();
 
@@ -101,7 +107,9 @@ public class TicketStatusChangedV1ConsumerTests
     {
         var changed = StatusChanged("tenant-a");
         Exception? overlapping = null;
-        email.WhileSending = async () => overlapping = await Record.ExceptionAsync(() => Consumer().HandleAsync(changed, TestContext.Current.CancellationToken));
+        email.WhileSending = async () => overlapping = await Record.ExceptionAsync(() => Consumer().HandleAsync(
+            changed,
+            TestContext.Current.CancellationToken));
 
         await Consumer().HandleAsync(changed, TestContext.Current.CancellationToken);
 

@@ -7,7 +7,10 @@ namespace FabricPilot.Modules.Identity.Tests;
 /// <summary>Users as the directory answers them, and the directory and tenant the handlers are given.</summary>
 internal static class DirectoryUsers
 {
-    public static TenantUser User(TenantUserId id, string[] groups, params string[] realmRoles) =>
+    public static TenantUser User(
+        TenantUserId id,
+        string[] groups,
+        params string[] realmRoles) =>
         new(id, $"{id.Value:N}@example.com", "First", "Last", groups, realmRoles);
 
     public static TenantUserId NewId() => new(Guid.CreateVersion7());

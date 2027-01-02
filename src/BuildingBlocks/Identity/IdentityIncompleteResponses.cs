@@ -1,0 +1,58 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
+
+namespace FabricPilot.BuildingBlocks.Identity;
+
+/// <summary>
+/// Answers a signed-in caller whose token names no person (<see cref="TokenNamesAPerson"/>), an application's included
+/// where the endpoint does not allow applications, with 403 problem details and the code
+/// <c>&lt;module&gt;.identity-incomplete</c>, the module being the first segment of the endpoint's route, as a module's
+/// group maps it. Every other result is answered as ASP.NET Core answers it.
+/// </summary>
+public sealed class IdentityIncompleteResponses : IAuthorizationMiddlewareResultHandler
+{
+    public const string CodeSuffix = "identity-incomplete";
+
+    private const string AnApplicationsToken =
+        "The access token is an application's own, and the endpoint serves people only.";
+
+    private const string NoPerson = "The access token names no person: its subject is missing, or no Guid.";
+
+    private readonly AuthorizationMiddlewareResultHandler fallback = new();
+
+    public async Task HandleAsync(
+        RequestDelegate next,
+        HttpContext context,
+        AuthorizationPolicy policy,
+        PolicyAuthorizationResult authorizeResult)
+    {
+        Ensure.That(context).IsNotNull();
+        Ensure.That(authorizeResult).IsNotNull();
+
+        if (!authorizeResult.Forbidden
+            || authorizeResult.AuthorizationFailure?.FailedRequirements.OfType<TokenNamesAPerson>().Any() != true)
+        {
+            await fallback.HandleAsync(next, context, policy, authorizeResult);
+            return;
+        }
+
+        await TypedResults.Problem(
+            title: context.User.IsApplication() ? AnApplicationsToken : NoPerson,
+            statusCode: StatusCodes.Status403Forbidden,
+            extensions: new Dictionary<string, object?> { ["code"] = Code(context) }).ExecuteAsync(context);
+    }
+
+    private static string Code(HttpContext context)
+    {
+        if (context.GetEndpoint() is RouteEndpoint { RoutePattern.PathSegments: [var first, ..] }
+            && first.Parts is [RoutePatternLiteralPart module])
+        {
+            return $"{module.Content}.{CodeSuffix}";
+        }
+
+        return CodeSuffix;
+    }
+}

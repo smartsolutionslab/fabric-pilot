@@ -19,14 +19,18 @@ public sealed class KeycloakRealm(AspireFixture aspire)
     {
         var identity = new HttpClient { BaseAddress = aspire.App.GetEndpoint("keycloak", "http") };
         var password = aspire.App.Services.GetRequiredService<DistributedApplicationModel>().Resources.OfType<ParameterResource>().Single(parameter => parameter.Name == "keycloak-password");
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        Dictionary<string, string> grant = new()
         {
             ["grant_type"] = "password",
             ["client_id"] = "admin-cli",
             ["username"] = "admin",
             ["password"] = await password.GetValueAsync(cancellationToken) ?? string.Empty,
-        });
-        using var response = await identity.PostAsync(new Uri("/realms/master/protocol/openid-connect/token", UriKind.Relative), form, cancellationToken);
+        };
+        using var form = new FormUrlEncodedContent(grant);
+        using var response = await identity.PostAsync(
+            new Uri("/realms/master/protocol/openid-connect/token", UriKind.Relative),
+            form,
+            cancellationToken);
         response.EnsureSuccessStatusCode();
         var token = await response.Content.ReadFromJsonAsync<Token>(cancellationToken)
             ?? throw new InvalidOperationException("The master realm returned no token.");
@@ -35,18 +39,25 @@ public sealed class KeycloakRealm(AspireFixture aspire)
     }
 
     /// <summary>The user with this username, with their groups and the realm roles they hold, directly or through a composite; null when there is none.</summary>
-    public async Task<RealmUser?> FindAsync(string username, CancellationToken cancellationToken)
+    public async Task<RealmUser?> FindAsync(
+        string username,
+        CancellationToken cancellationToken)
     {
         using var admin = await AdminAsync(cancellationToken);
-        var found = await admin.GetFromJsonAsync<UserRepresentation[]>(new Uri($"{Realm}/users?username={Uri.EscapeDataString(username)}&exact=true", UriKind.Relative), cancellationToken) ?? [];
-        if (found is not [var user])
-        {
-            return null;
-        }
+        var found = await admin.GetFromJsonAsync<UserRepresentation[]>(
+            new Uri($"{Realm}/users?username={Uri.EscapeDataString(username)}&exact=true", UriKind.Relative),
+            cancellationToken) ?? [];
+        if (found is not [var user]) return null;
 
-        var groups = await admin.GetFromJsonAsync<Named[]>(new Uri($"{Realm}/users/{user.Id}/groups", UriKind.Relative), cancellationToken) ?? [];
-        var mapped = await admin.GetFromJsonAsync<Named[]>(new Uri($"{Realm}/users/{user.Id}/role-mappings/realm", UriKind.Relative), cancellationToken) ?? [];
-        var effective = await admin.GetFromJsonAsync<Named[]>(new Uri($"{Realm}/users/{user.Id}/role-mappings/realm/composite", UriKind.Relative), cancellationToken) ?? [];
+        var groups = await admin.GetFromJsonAsync<Named[]>(
+            new Uri($"{Realm}/users/{user.Id}/groups", UriKind.Relative),
+            cancellationToken) ?? [];
+        var mapped = await admin.GetFromJsonAsync<Named[]>(
+            new Uri($"{Realm}/users/{user.Id}/role-mappings/realm", UriKind.Relative),
+            cancellationToken) ?? [];
+        var effective = await admin.GetFromJsonAsync<Named[]>(
+            new Uri($"{Realm}/users/{user.Id}/role-mappings/realm/composite", UriKind.Relative),
+            cancellationToken) ?? [];
         return new RealmUser(
             Guid.Parse(user.Id),
             user.Username,
@@ -57,20 +68,32 @@ public sealed class KeycloakRealm(AspireFixture aspire)
             user.RequiredActions ?? []);
     }
 
-    public async Task<Guid> IdOfAsync(string username, CancellationToken cancellationToken) =>
-        (await FindAsync(username, cancellationToken))?.Id ?? throw new InvalidOperationException($"The realm has no user {username}.");
+    public async Task<Guid> IdOfAsync(
+        string username,
+        CancellationToken cancellationToken) =>
+        (await FindAsync(
+            username,
+            cancellationToken))?.Id ?? throw new InvalidOperationException($"The realm has no user {username}.");
 
     /// <summary>The realm-management roles the identity module's service account holds, composites expanded.</summary>
     public Task<IReadOnlyList<string>> ServiceAccountAdminRolesAsync(CancellationToken cancellationToken) =>
         ServiceAccountAdminRolesAsync("fabric-pilot-user-admin", cancellationToken);
 
     /// <summary>The realm-management roles the service account of the client holds, composites expanded.</summary>
-    public async Task<IReadOnlyList<string>> ServiceAccountAdminRolesAsync(string clientId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> ServiceAccountAdminRolesAsync(
+        string clientId,
+        CancellationToken cancellationToken)
     {
         using var admin = await AdminAsync(cancellationToken);
         var serviceAccount = await IdOfAsync($"service-account-{clientId}", cancellationToken);
-        var clients = await admin.GetFromJsonAsync<Client[]>(new Uri($"{Realm}/clients?clientId=realm-management", UriKind.Relative), cancellationToken) ?? [];
-        var roles = await admin.GetFromJsonAsync<Named[]>(new Uri($"{Realm}/users/{serviceAccount}/role-mappings/clients/{clients.Single().Id}/composite", UriKind.Relative), cancellationToken) ?? [];
+        var clients = await admin.GetFromJsonAsync<Client[]>(
+            new Uri($"{Realm}/clients?clientId=realm-management", UriKind.Relative),
+            cancellationToken) ?? [];
+        var roles = await admin.GetFromJsonAsync<Named[]>(
+            new Uri(
+                $"{Realm}/users/{serviceAccount}/role-mappings/clients/{clients.Single().Id}/composite",
+                UriKind.Relative),
+            cancellationToken) ?? [];
         return [.. roles.Select(role => role.Name!).Order(StringComparer.Ordinal)];
     }
 
@@ -85,9 +108,15 @@ public sealed class KeycloakRealm(AspireFixture aspire)
 
     private sealed record Token([property: JsonPropertyName("access_token")] string AccessToken);
 
-    private sealed record UserRepresentation(string Id, string Username, string? Email, IReadOnlyList<string>? RequiredActions);
+    private sealed record UserRepresentation(
+        string Id,
+        string Username,
+        string? Email,
+        IReadOnlyList<string>? RequiredActions);
 
-    private sealed record Named(string? Name, string? Path);
+    private sealed record Named(
+        string? Name,
+        string? Path);
 
     private sealed record Client(string Id);
 }

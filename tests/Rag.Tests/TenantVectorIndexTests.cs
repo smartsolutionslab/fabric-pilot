@@ -27,7 +27,10 @@ public sealed class TenantVectorIndexTests(ApplicationDatabase database) : IAsyn
 
     public async ValueTask InitializeAsync()
     {
-        await VectorTables.CreateAsync(database.ConnectionString, [SampleTenantNotesDbContext.Schema, SampleTenantDraftsDbContext.Schema, SampleTenantShelfDbContext.Schema], TestContext.Current.CancellationToken);
+        await VectorTables.CreateAsync(
+            database.ConnectionString,
+            [SampleTenantNotesDbContext.Schema, SampleTenantDraftsDbContext.Schema, SampleTenantShelfDbContext.Schema],
+            TestContext.Current.CancellationToken);
         dataSource = VectorTables.DataSource(database.ConnectionString);
     }
 
@@ -35,7 +38,7 @@ public sealed class TenantVectorIndexTests(ApplicationDatabase database) : IAsyn
     public async Task Each_tenants_search_returns_only_the_records_it_indexed()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var notes = new ModuleVectorIndex<SampleTenantNotesDbContext>(DataSource, generator, tenants);
+        var notes = new ModuleVectorIndex<SampleTenantNotesDbContext>(() => DataSource, generator, tenants);
         using (TenantScope.Begin(TenantA))
         {
             await notes.IndexAsync("invoice-a", "unpaid invoice for office chairs", cancellationToken);
@@ -49,12 +52,18 @@ public sealed class TenantVectorIndexTests(ApplicationDatabase database) : IAsyn
 
         using (TenantScope.Begin(TenantA))
         {
-            (await notes.SearchAsync("unpaid invoice for chairs", 10, cancellationToken)).Select(passage => passage.Key).ShouldBe(["invoice-a", "note-a"]);
+            (await notes.SearchAsync(
+                            "unpaid invoice for chairs",
+                            10,
+                            cancellationToken)).Select(passage => passage.Key).ShouldBe(["invoice-a", "note-a"]);
         }
 
         using (TenantScope.Begin(TenantB))
         {
-            (await notes.SearchAsync("unpaid invoice for chairs", 10, cancellationToken)).Select(passage => passage.Key).ShouldBe(["invoice-b"]);
+            (await notes.SearchAsync(
+                            "unpaid invoice for chairs",
+                            10,
+                            cancellationToken)).Select(passage => passage.Key).ShouldBe(["invoice-b"]);
         }
     }
 
@@ -62,7 +71,7 @@ public sealed class TenantVectorIndexTests(ApplicationDatabase database) : IAsyn
     public async Task A_key_both_tenants_index_keeps_a_record_for_each_and_removing_one_leaves_the_other()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var drafts = new ModuleVectorIndex<SampleTenantDraftsDbContext>(DataSource, generator, tenants);
+        var drafts = new ModuleVectorIndex<SampleTenantDraftsDbContext>(() => DataSource, generator, tenants);
         using (TenantScope.Begin(TenantA))
         {
             await drafts.IndexAsync("draft-1", "tenant a drafts about chairs", cancellationToken);
@@ -75,14 +84,23 @@ public sealed class TenantVectorIndexTests(ApplicationDatabase database) : IAsyn
 
         using (TenantScope.Begin(TenantA))
         {
-            (await drafts.SearchAsync("drafts", 5, cancellationToken)).Select(passage => (passage.Key, passage.Text)).ShouldBe([("draft-1", "tenant a drafts about chairs")]);
+            (await drafts.SearchAsync(
+                            "drafts",
+                            5,
+                            cancellationToken)).Select(passage => (passage.Key, passage.Text)).ShouldBe([("draft-1", "tenant a drafts about chairs")]);
             await drafts.RemoveAsync("draft-1", cancellationToken);
-            (await drafts.SearchAsync("drafts", 5, cancellationToken)).ShouldBeEmpty();
+            (await drafts.SearchAsync(
+                            "drafts",
+                            5,
+                            cancellationToken)).ShouldBeEmpty();
         }
 
         using (TenantScope.Begin(TenantB))
         {
-            (await drafts.SearchAsync("drafts", 5, cancellationToken)).Select(passage => (passage.Key, passage.Text)).ShouldBe([("draft-1", "tenant b drafts about desks")]);
+            (await drafts.SearchAsync(
+                            "drafts",
+                            5,
+                            cancellationToken)).Select(passage => (passage.Key, passage.Text)).ShouldBe([("draft-1", "tenant b drafts about desks")]);
         }
     }
 
@@ -98,11 +116,13 @@ public sealed class TenantVectorIndexTests(ApplicationDatabase database) : IAsyn
         await using var indexed = VectorTables.DataSource(crowded.ConnectionString);
         await using (var crowd = indexed.CreateCommand($"INSERT INTO {VectorTables.Table(SampleTenantShelfDbContext.Schema)} (tenant_id, key, content, embedding) SELECT 'tenant-crowd', 'book-' || number, 'book', $1 FROM generate_series(1, 5000) number"))
         {
-            crowd.Parameters.Add(new Npgsql.NpgsqlParameter { Value = new Pgvector.Vector(await generator.GenerateVectorAsync("book", cancellationToken: cancellationToken)) });
+            var book = await generator.GenerateVectorAsync("book", cancellationToken: cancellationToken);
+            var embedding = new Npgsql.NpgsqlParameter { Value = new Pgvector.Vector(book) };
+            crowd.Parameters.Add(embedding);
             await crowd.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        var shelf = new ModuleVectorIndex<SampleTenantShelfDbContext>(indexed, generator, tenants);
+        var shelf = new ModuleVectorIndex<SampleTenantShelfDbContext>(() => indexed, generator, tenants);
         using (TenantScope.Begin("tenant-few"))
         {
             await shelf.IndexAsync("lunch", "team lunch on friday", cancellationToken);
@@ -118,14 +138,17 @@ public sealed class TenantVectorIndexTests(ApplicationDatabase database) : IAsyn
     public async Task Without_a_tenant_a_search_finds_nothing_and_indexing_fails()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var notes = new ModuleVectorIndex<SampleTenantNotesDbContext>(DataSource, generator, tenants);
+        var notes = new ModuleVectorIndex<SampleTenantNotesDbContext>(() => DataSource, generator, tenants);
         using (TenantScope.Begin("tenant-c"))
         {
             await notes.IndexAsync("note-c", "a record of tenant c", cancellationToken);
         }
 
         (await notes.SearchAsync("a record of tenant c", 5, cancellationToken)).ShouldBeEmpty();
-        await Should.ThrowAsync<InvalidOperationException>(() => notes.IndexAsync("note-none", "a record of no tenant", cancellationToken));
+        await Should.ThrowAsync<InvalidOperationException>(() => notes.IndexAsync(
+            "note-none",
+            "a record of no tenant",
+            cancellationToken));
     }
 
     public async ValueTask DisposeAsync()
