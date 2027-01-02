@@ -7,6 +7,7 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.Testing" />
     <!-- Reads the text back out of the invoice PDFs the host answers with. -->
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" VersionOverride="10.11.1" />
     <PackageReference Include="PdfPig" />
     <!-- Publishes tickets' integration events onto the AppHost's broker in Wolverine's own format: no use case publishes them yet. -->
     <PackageReference Include="WolverineFx.RabbitMQ" />

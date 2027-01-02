@@ -2,6 +2,7 @@
 
   <!-- RetryEveryMethod(): the admin token's mint opts back into retrying its POST. -->
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.AI.Evaluation" />
     <ProjectReference Include="../../../ServiceDefaults/ServiceDefaults.csproj" />
   </ItemGroup>
 
