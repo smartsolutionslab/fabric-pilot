@@ -114,6 +114,9 @@ All commands run from the repository root.
    `replayable = true` on its row to deliver it again); the portal notice is still shown. To change the password
    later: `azd env set SMTP_PASSWORD '<new password>'`, `azd provision`, then restart the host as under "Later".
 
+   `NOTIFICATIONS_SENDER_ADDRESS` is a full address with its domain. The host accepts a bare name such as `noreply` at
+   startup, but then each notification's e-mail fails with a `ParseException` and ends as a dead letter the same way.
+
    `TENANTS` is the host's `Tenancy:Tenants`: each name needs the Keycloak group `/tenants/<name>`, which step 6
    creates. The model's deployments are parameters of `infra/main.bicep` with the AppHost's defaults; change one only
    together with its version (`chatModelVersion`, `embeddingModelVersion`), and remember that an embedding model of

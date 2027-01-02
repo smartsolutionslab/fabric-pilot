@@ -13,7 +13,7 @@ The Mailpit the AppHost already ran was the keycloak pack's, for Keycloak's own 
 ## What was built
 
 - **The interface**, in the module's Application project: `src/Modules/Notifications/Notifications.Application/IEmailSender.cs` (`SendAsync(EmailMessage, CancellationToken)`; a failure throws, so the caller's message is retried) and `EmailMessage.cs` (`To`, `Subject`, `Body`: one plain-text message to one address, from the configured sender).
-- **The sender**, `src/Modules/Notifications/Notifications.Infrastructure/Email/MailKitEmailSender.cs`: one SMTP connection per send, a 30-second timeout per network operation, the caller's token bounding the whole send, and a sign-in only when credentials are configured. MailKit 5.0.0 (`Directory.Packages.props`), which brings `MimeKit.Core`. Only `Notifications.Infrastructure` references MailKit (`Notifications.Infrastructure.csproj`); no architecture rule holds it there.
+- **The sender**, `src/Modules/Notifications/Notifications.Infrastructure/Email/MailKitEmailSender.cs`: one SMTP connection per send, a 30-second timeout per network operation, the caller's token bounding the whole send, and a sign-in only when credentials are configured. MailKit 5.2.1 (`Directory.Packages.props`), which brings `MimeKit.Core`. Only `Notifications.Infrastructure` references MailKit (`Notifications.Infrastructure.csproj`); no architecture rule holds it there.
 - **The settings**, `.../Email/SmtpSettings.cs`, read once at startup:
   - the connection string `mail` is `smtp://host:port` (STARTTLS required) or `smtps://host:port` (TLS from the start); anything else is refused;
   - the sender is `Notifications:SenderAddress`;
@@ -41,6 +41,7 @@ The Mailpit the AppHost already ran was the keycloak pack's, for Keycloak's own 
 - **The claim, the lease and the deadline:** #8 asked that the same event twice sends one e-mail. The first review round of PR #44 found a copy delivered while the first was still sending would send again; the claim saved over the row version closes that. The second round found a send could outlive its claim; the deadline closes that.
 - **The sign-in** (#66, PR #73): found while writing the Azure deployment (#62). Azure Communication Services' SMTP and most providers require authentication, and the sender could only use an unauthenticated relay. The user name and password are two settings, not part of the `mail` URI, because a password in a URI's user-info would trip `NoSecretInSettings` and provider user names would need URL-escaping. They are declared only when publishing, so a local run does not prompt for a parameter Mailpit never uses (PR #73).
 - **MailKit 5** (#74, PR #75): Dependabot's major bump broke the build, because `SmtpClient.SendAsync(MimeMessage, ...)` became an extension method; `using MailKit;` was the whole port. PR #75 lists MailKit 5's breaking changes and which touch this module.
+- **A sender address needs a domain** since MailKit 5.2.1 (#113; MimeKit changed it in 5.1.0): its parser refuses a bare address such as `noreply`, which 5.0.0 handed to the server. Each send then fails before it connects, like any other delivery failure; a deployment's `Notifications:SenderAddress` must be a full address (`infra/README.md`, step 4).
 
 ## What it taught
 
