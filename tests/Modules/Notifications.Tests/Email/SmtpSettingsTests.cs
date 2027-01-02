@@ -38,6 +38,31 @@ public class SmtpSettingsTests
         Should.Throw<InvalidOperationException>(() => SmtpSettings.From(Configuration(connection)));
     }
 
+    [Theory]
+    [InlineData("noreply")]
+    [InlineData("Kundenportal <noreply>")]
+    [InlineData("")]
+    [InlineData("noreply@@example.com")]
+    public void A_sender_address_without_a_domain_or_that_is_none_is_refused(string address)
+    {
+        var configuration = Configuration("smtp://relay.example.com:587", ("Notifications:SenderAddress", address));
+
+        Should.Throw<InvalidOperationException>(() => SmtpSettings.From(configuration));
+    }
+
+    [Theory]
+    [InlineData("noreply@example.com")]
+    [InlineData("Kundenportal <noreply@example.com>")]
+    [InlineData("noreply@localhost")]
+    public void A_sender_address_with_a_domain_is_taken_as_it_is_given(string address)
+    {
+        var settings = SmtpSettings.From(Configuration(
+            "smtp://relay.example.com:587",
+            ("Notifications:SenderAddress", address)));
+
+        settings.SenderAddress.ShouldBe(address);
+    }
+
     [Fact]
     public void Without_a_mail_server_nothing_is_sent()
     {
