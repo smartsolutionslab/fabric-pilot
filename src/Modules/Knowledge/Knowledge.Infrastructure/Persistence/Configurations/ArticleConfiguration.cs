@@ -17,7 +17,9 @@ public sealed class ArticleConfiguration : IEntityTypeConfiguration<Article>
         builder.SharedByAllTenants();
         builder.ToTable("articles");
         builder.HasKey(article => article.Id);
-        builder.Property(article => article.Id).HasColumnName("id").HasConversion(id => id.Value, value => new ArticleId(value)).ValueGeneratedNever();
+        builder.Property(article => article.Id).HasColumnName("id").HasConversion(
+            id => id.Value,
+            value => new ArticleId(value)).ValueGeneratedNever();
         builder.Property(article => article.Title).HasColumnName("title").HasMaxLength(Article.MaximumTitleLength).IsRequired();
         builder.Property(article => article.Body).HasColumnName("body").HasMaxLength(Article.MaximumBodyLength).IsRequired();
         builder.Property(article => article.State).HasColumnName("state").HasConversion<string>().HasMaxLength(16).IsRequired();

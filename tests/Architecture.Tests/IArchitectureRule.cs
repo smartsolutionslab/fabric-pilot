@@ -8,5 +8,17 @@ public interface IArchitectureRule
 {
     string Description { get; }
 
+    /// <summary>
+    /// What the rule searches. A scope that is empty is reported unless the rule says why it may be; a rule written
+    /// before rules had one compiles without it and is reported as declaring none.
+    /// </summary>
+    RuleScope Scope(ArchitectureModel model) => RuleScope.Undeclared;
+
+    /// <summary>
+    /// An example that breaks the rule, which the rule has to report: one whose own filter no longer matches anything
+    /// finds nothing wrong and passes. A rule written before rules had one compiles without it and is reported.
+    /// </summary>
+    RuleProbe Probe => RuleProbe.Undeclared;
+
     IEnumerable<string> Violations(ArchitectureModel model);
 }

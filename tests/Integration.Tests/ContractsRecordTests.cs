@@ -8,6 +8,7 @@ namespace FabricPilot.Integration.Tests;
 /// Staff record a contract for a customer tenant: the tenant's own users then list it, another tenant's do not. No
 /// tenant's user records one, whatever their roles, and a tenant the host does not know is not found.
 /// </summary>
+[Trait("Module", "Contracts")]
 public class ContractsRecordTests(AspireFixture aspire)
 {
     private const string Contracts = "/contracts/contracts?page=1&pageSize=100";
@@ -23,7 +24,9 @@ public class ContractsRecordTests(AspireFixture aspire)
             new { product, startsOn = "2026-01-01", endsOn = "2026-12-31", renews = true },
             TestContext.Current.CancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var id = await response.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
         using var developer = await aspire.CreateHostClientAsync("developer");
         var listed = (await ListAsync(developer)).Single(item => item!["id"]!.GetValue<Guid>() == id)!;
@@ -99,8 +102,12 @@ public class ContractsRecordTests(AspireFixture aspire)
 
     private static async Task<JsonArray> ListAsync(HttpClient client)
     {
-        using var response = await client.GetAsync(new Uri(Contracts, UriKind.Relative), TestContext.Current.CancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var response = await client.GetAsync(
+            new Uri(Contracts, UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!["items"]!.AsArray();
     }
 

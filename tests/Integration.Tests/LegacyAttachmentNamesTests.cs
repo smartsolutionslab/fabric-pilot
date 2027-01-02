@@ -18,6 +18,7 @@ namespace FabricPilot.Integration.Tests;
 /// Attachments stored before their blob names carried the tenant, <c>{ticket}/{attachment}</c>, against the AppHost's
 /// database and Azurite: the MigrationRunner's step moves each under its ticket's tenant, so it is still served.
 /// </summary>
+[Trait("Module", "Tickets")]
 public class LegacyAttachmentNamesTests(AspireFixture aspire)
 {
     private static readonly Uri Tickets = new("/tickets/tickets", UriKind.Relative);
@@ -28,7 +29,7 @@ public class LegacyAttachmentNamesTests(AspireFixture aspire)
         var content = Encoding.UTF8.GetBytes("stored before the tenant prefix");
         using var client = await aspire.CreateHostClientAsync("developer");
         var (ticket, attachment) = await RaiseAsync(client, content);
-        var container = (await BlobServiceAsync()).GetBlobContainerClient(AzureBlobStore.Container);
+        var container = (await BlobServiceAsync()).GetBlobContainerClient(AttachmentStorage.Container);
         var legacy = container.GetBlobClient($"{ticket}/{attachment}");
         var current = container.GetBlobClient($"tenant-a/{ticket}/{attachment}");
         await legacy.UploadAsync(BinaryData.FromBytes(content), overwrite: true, TestContext.Current.CancellationToken);
@@ -39,7 +40,9 @@ public class LegacyAttachmentNamesTests(AspireFixture aspire)
 
         (await legacy.ExistsAsync(TestContext.Current.CancellationToken)).Value.ShouldBeFalse();
         (await current.ExistsAsync(TestContext.Current.CancellationToken)).Value.ShouldBeTrue();
-        using var download = await client.GetAsync(new Uri($"/tickets/tickets/{ticket}/attachments/{attachment}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var download = await client.GetAsync(
+            new Uri($"/tickets/tickets/{ticket}/attachments/{attachment}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
         download.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await download.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).ShouldBe(content);
     }
@@ -49,14 +52,19 @@ public class LegacyAttachmentNamesTests(AspireFixture aspire)
     {
         var database = await aspire.App.GetConnectionStringAsync("database", TestContext.Current.CancellationToken)
             ?? throw new InvalidOperationException("The AppHost's database has no connection string.");
+        Dictionary<string, string?> connections = new()
+        {
+            ["ConnectionStrings:database"] = database,
+            ["ConnectionStrings:blobs"] = await BlobsAsync(),
+        };
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:blobs"] = await BlobsAsync() })
+            .AddInMemoryCollection(connections)
             .Build();
-        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
-        var options = new DbContextOptionsBuilder<TicketsDbContext>()
-            .UseNpgsql(database, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", TicketsDbContext.Schema))
-            .Options;
-        await using var tickets = new TicketsDbContext(options, services);
+        await using var services = new ServiceCollection()
+            .AddModuleDbContext(typeof(TicketsDbContext), configuration)
+            .BuildServiceProvider();
+        await using var scope = services.CreateAsyncScope();
+        var tickets = scope.ServiceProvider.GetRequiredService<TicketsDbContext>();
 
         await new LegacyAttachmentNames(tickets, configuration).RunAsync(TestContext.Current.CancellationToken);
     }
@@ -68,7 +76,9 @@ public class LegacyAttachmentNamesTests(AspireFixture aspire)
             ?? throw new InvalidOperationException("The AppHost's blob storage has no connection string.");
 
     /// <summary>Raises a ticket with one attachment through the host; its id and the attachment's.</summary>
-    private static async Task<(Guid Ticket, Guid Attachment)> RaiseAsync(HttpClient client, byte[] content)
+    private static async Task<(Guid Ticket, Guid Attachment)> RaiseAsync(
+        HttpClient client,
+        byte[] content)
     {
         using var file = new ByteArrayContent(content);
         file.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
@@ -80,10 +90,14 @@ public class LegacyAttachmentNamesTests(AspireFixture aspire)
             { file, "attachments", "old.txt" },
         };
         using var raised = await client.PostAsync(Tickets, form, TestContext.Current.CancellationToken);
-        raised.StatusCode.ShouldBe(HttpStatusCode.Created, await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        raised.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var ticket = await raised.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 
-        var read = await client.GetFromJsonAsync<JsonObject>(new Uri($"/tickets/tickets/{ticket}", UriKind.Relative), TestContext.Current.CancellationToken);
+        var read = await client.GetFromJsonAsync<JsonObject>(
+            new Uri($"/tickets/tickets/{ticket}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
         return (ticket, read!["attachments"]![0]!["id"]!.GetValue<Guid>());
     }
 }

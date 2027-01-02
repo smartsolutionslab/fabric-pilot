@@ -6,7 +6,7 @@
 
 Being signed in is not enough for every endpoint: access can depend on information in the user's profile, carried as a claim in the token (a department, a verified e-mail address, a custom attribute). Claims are checked in exactly one place, a module's authorization policies.
 
-**A module registers its own policies.** Its Api project has one `IModulePolicies` (`<Module>Policies`), found by assembly scan like `IModule`, which adds policies under the names its Application project declares in `<Module>PolicyNames`, `<module>.<permission>` (`billing.approve-invoices`), each requiring a claim, or a claim with given values, with `RequireClaim("department", "finance")`. `AddModuleInfrastructure` registers them. An endpoint names a policy with `RequireAuthorization(BillingPolicyNames.ApproveInvoices)`; handlers never read claims to decide access.
+**A module registers its own policies.** Its Api project has one `IModulePolicies` (`<Module>Policies`), found by assembly scan like `IModule`, which adds policies under the names its Application project declares in `<Module>PolicyNames`, `<module>.<permission>` (`billing.approve-invoices`), each requiring a claim, or a claim with given values, with `RequireClaim("department", "finance")`. The module's `<Module>ApiModule` registers them (`AddModulePolicies`). An endpoint names a policy with `RequireAuthorization(BillingPolicyNames.ApproveInvoices)`; handlers never read claims to decide access.
 
 **Roles and claims together.** One policy may require a role and a claim: `policy.RequireRole("approver").RequireClaim("department", "finance")` means "approver in finance". Every requirement must hold; a user with only one of them gets 403.
 
@@ -42,7 +42,7 @@ Keycloak imports a realm only when it does not exist yet: remove the data volume
 
 ## What the gates cannot see
 
-- A claim read with `FindFirst`, `FindAll` or `Claims` and then compared: reading a claim to show it is allowed, and the parse cannot tell showing from deciding. Review's to catch.
+- A claim read with `FindFirst`, `FindAll` or `Claims` and then compared: reading a claim to show it is allowed, and the parse cannot tell showing from deciding. Review's to catch. One place compares on purpose: `SubjectClaims` in `src/BuildingBlocks/Identity` tells from the token's claims who calls, a person or an application. That is no permission; authorization asks it once, as the requirement every module route has, and module code never branches on `IsApplication()`.
 - A check written as `RequireAssertion(...)` without `HasClaim`, a claim check through reflection, or in code compiled only under an `#if` the parse leaves disabled.
 - A claims transformation that adds claims from request input: it is exempt from the gate because it shapes the claims every policy reads.
 - Whether a user may edit the attribute behind a claim: that is the realm's user profile, not code.

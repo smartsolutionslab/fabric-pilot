@@ -1,0 +1,46 @@
+namespace FabricPilot.Architecture.Tests.Rules;
+
+public sealed class NoEmail : IArchitectureRule
+{
+    private static readonly string[] Libraries = ["MailKit", "MimeKit"];
+
+    public string Description => "No module references MailKit or MimeKit: this project sends no e-mail.";
+
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedClient.cs",
+        """
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public static class PlantedClient
+        {
+            public static int Send() => MailKit.Planted.PlantedPackage.Send();
+        }
+        """).With(
+        "src/MailKit.Planted/PlantedPackage.cs",
+        """
+        namespace MailKit.Planted;
+
+        public static class PlantedPackage
+        {
+            public static int Send() => 1;
+        }
+        """);
+
+    public IEnumerable<string> Violations(ArchitectureModel model)
+    {
+        Ensure.That(model).IsNotNull();
+
+        foreach (var assembly in model.ModuleAssemblies)
+        {
+            foreach (var reference in assembly.GetReferencedAssemblies().Select(reference => reference.Name!).Where(IsEmailLibrary).Order(StringComparer.Ordinal))
+            {
+                yield return $"{assembly.GetName().Name} references {reference}, but this project sends no e-mail (backend.email: none).";
+            }
+        }
+    }
+
+    private static bool IsEmailLibrary(string reference) =>
+        Libraries.Any(library => reference == library || reference.StartsWith(library + ".", StringComparison.Ordinal));
+}

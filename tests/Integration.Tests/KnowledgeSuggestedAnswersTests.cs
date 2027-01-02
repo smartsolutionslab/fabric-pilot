@@ -11,6 +11,7 @@ namespace FabricPilot.Integration.Tests;
 /// published passages, and the draft links each article it used, or says that none answers. The draft is only shown to
 /// staff, who edit it; nothing is sent. The model is the fixture's stand-in, answered by a <see cref="FakeChatClient"/>.
 /// </summary>
+[Trait("Module", "Knowledge")]
 public class KnowledgeSuggestedAnswersTests(AspireFixture aspire)
 {
     private const string Articles = "/knowledge/articles";
@@ -68,14 +69,19 @@ public class KnowledgeSuggestedAnswersTests(AspireFixture aspire)
         using var model = new FakeChatClient("""{"answered":false,"answer":"","sources":[]}""");
         using var answering = aspire.Embeddings.Answer(word, model);
         using var slowEmbeddings = aspire.Embeddings.Hold(held);
-        var editing = staff.PutAsJsonAsync(new Uri($"{Articles}/{id}", UriKind.Relative), new { title = $"Guidance {word}", body = $"Current guidance {word} {held} call support." }, TestContext.Current.CancellationToken);
+        var editing = staff.PutAsJsonAsync(
+            new Uri($"{Articles}/{id}", UriKind.Relative),
+            new { title = $"Guidance {word}", body = $"Current guidance {word} {held} call support." },
+            TestContext.Current.CancellationToken);
         await slowEmbeddings.Arrived.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         var suggestion = await SuggestAsync(staff, $"Guidance {word}: should I restart the router?");
         slowEmbeddings.Dispose();
         using var edited = await editing;
 
-        edited.StatusCode.ShouldBe(HttpStatusCode.NoContent, await edited.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        edited.StatusCode.ShouldBe(
+            HttpStatusCode.NoContent,
+            await edited.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         suggestion["sources"]!.AsArray().ShouldBeEmpty();
         model.Requests.SelectMany(request => request).ShouldAllBe(message => !message.Text.Contains($"Previous guidance {word}"));
     }
@@ -85,7 +91,10 @@ public class KnowledgeSuggestedAnswersTests(AspireFixture aspire)
     {
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.PostAsJsonAsync(SuggestedAnswers, new { question = " " }, TestContext.Current.CancellationToken);
+        using var response = await staff.PostAsJsonAsync(
+            SuggestedAnswers,
+            new { question = " " },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("knowledge.invalid-question");
@@ -100,7 +109,10 @@ public class KnowledgeSuggestedAnswersTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync(user);
 
-        using var response = await client.PostAsJsonAsync(SuggestedAnswers, new { question = "How do I reset my password?" }, TestContext.Current.CancellationToken);
+        using var response = await client.PostAsJsonAsync(
+            SuggestedAnswers,
+            new { question = "How do I reset my password?" },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -110,7 +122,10 @@ public class KnowledgeSuggestedAnswersTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.PostAsJsonAsync(SuggestedAnswers, new { question = "How do I reset my password?" }, TestContext.Current.CancellationToken);
+        using var response = await client.PostAsJsonAsync(
+            SuggestedAnswers,
+            new { question = "How do I reset my password?" },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -118,20 +133,40 @@ public class KnowledgeSuggestedAnswersTests(AspireFixture aspire)
     /// <summary>A word no other test or run uses, so the model's stand-in answers only this test's request.</summary>
     private static string UniqueWord() => $"w{Guid.CreateVersion7():N}";
 
-    private static async Task<Guid> WriteAndPublishAsync(HttpClient staff, string title, string body)
+    private static async Task<Guid> WriteAndPublishAsync(
+        HttpClient staff,
+        string title,
+        string body)
     {
-        using var written = await staff.PostAsJsonAsync(new Uri(Articles, UriKind.Relative), new { title, body }, TestContext.Current.CancellationToken);
-        written.StatusCode.ShouldBe(HttpStatusCode.Created, await written.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var written = await staff.PostAsJsonAsync(
+            new Uri(Articles, UriKind.Relative),
+            new { title, body },
+            TestContext.Current.CancellationToken);
+        written.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await written.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var id = await written.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
-        using var published = await staff.PostAsync(new Uri($"{Articles}/{id}/publish", UriKind.Relative), null, TestContext.Current.CancellationToken);
-        published.StatusCode.ShouldBe(HttpStatusCode.NoContent, await published.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var published = await staff.PostAsync(
+            new Uri($"{Articles}/{id}/publish", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
+        published.StatusCode.ShouldBe(
+            HttpStatusCode.NoContent,
+            await published.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return id;
     }
 
-    private static async Task<JsonNode> SuggestAsync(HttpClient staff, string question)
+    private static async Task<JsonNode> SuggestAsync(
+        HttpClient staff,
+        string question)
     {
-        using var response = await staff.PostAsJsonAsync(SuggestedAnswers, new { question }, TestContext.Current.CancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var response = await staff.PostAsJsonAsync(
+            SuggestedAnswers,
+            new { question },
+            TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
     }
 }

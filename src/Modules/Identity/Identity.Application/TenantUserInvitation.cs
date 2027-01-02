@@ -25,10 +25,7 @@ public static class TenantUserInvitation
         Ensure.That(role).IsNotNull();
 
         var created = await directory.CreateAsync(group, user, cancellationToken);
-        if (!created.HasValue)
-        {
-            return Failure(IdentityFailures.UserAlreadyExists());
-        }
+        if (!created.HasValue) return Failure(IdentityFailures.UserAlreadyExists());
 
         var id = created.Value;
         try

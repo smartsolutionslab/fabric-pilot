@@ -10,6 +10,7 @@ namespace FabricPilot.Integration.Tests;
 /// their own tenant's tickets, and staff (realm role staff, in no tenant) read every tenant's tickets on the one
 /// endpoint mapped across tenants, and nothing on the customers' endpoints.
 /// </summary>
+[Trait("Module", "Tickets")]
 public class TicketsSignInTests(AspireFixture aspire)
 {
     private const string AllTenants = "/tickets/tickets/all-tenants?page=1&pageSize=100";
@@ -26,8 +27,12 @@ public class TicketsSignInTests(AspireFixture aspire)
 
         var listedForA = Ids(await Json(tenantA, "/tickets/tickets?page=1&pageSize=100"));
         var listedForB = Ids(await Json(tenantB, "/tickets/tickets?page=1&pageSize=100"));
-        using var bReadsA = await tenantB.GetAsync(new Uri($"/tickets/tickets/{ticketA}", UriKind.Relative), TestContext.Current.CancellationToken);
-        using var aReadsB = await tenantA.GetAsync(new Uri($"/tickets/tickets/{ticketB}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var bReadsA = await tenantB.GetAsync(
+            new Uri($"/tickets/tickets/{ticketA}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        using var aReadsB = await tenantA.GetAsync(
+            new Uri($"/tickets/tickets/{ticketB}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         listedForA.ShouldContain(ticketA);
         listedForA.ShouldNotContain(ticketB);
@@ -79,7 +84,9 @@ public class TicketsSignInTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync(user);
 
-        using var response = await client.GetAsync(new Uri(AllTenants, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(AllTenants, UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -89,7 +96,9 @@ public class TicketsSignInTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.GetAsync(new Uri(AllTenants, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(AllTenants, UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -113,7 +122,9 @@ public class TicketsSignInTests(AspireFixture aspire)
     {
         using var staff = await aspire.CreateHostClientAsync("staff");
 
-        using var response = await staff.GetAsync(new Uri($"/tickets/tickets/all-tenants/{Guid.CreateVersion7()}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await staff.GetAsync(
+            new Uri($"/tickets/tickets/all-tenants/{Guid.CreateVersion7()}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -128,7 +139,9 @@ public class TicketsSignInTests(AspireFixture aspire)
         var id = await RaiseAsync(customer, $"Across tenants {Guid.CreateVersion7()}");
         using var client = await aspire.CreateHostClientAsync(user);
 
-        using var response = await client.GetAsync(new Uri($"/tickets/tickets/all-tenants/{id}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri($"/tickets/tickets/all-tenants/{id}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -138,7 +151,9 @@ public class TicketsSignInTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.GetAsync(new Uri($"/tickets/tickets/all-tenants/{Guid.CreateVersion7()}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri($"/tickets/tickets/all-tenants/{Guid.CreateVersion7()}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -152,7 +167,9 @@ public class TicketsSignInTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync(user);
 
         var id = await RaiseAsync(client, $"Customer {user} {Guid.CreateVersion7()}");
-        using var ticket = await client.GetAsync(new Uri($"/tickets/tickets/{id}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var ticket = await client.GetAsync(
+            new Uri($"/tickets/tickets/{id}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         ticket.StatusCode.ShouldBe(HttpStatusCode.OK);
         Ids(await Json(client, "/tickets/tickets?page=1&pageSize=100")).ShouldContain(id);
@@ -165,15 +182,24 @@ public class TicketsSignInTests(AspireFixture aspire)
     public async Task A_user_without_a_customer_role_cannot_raise_or_read_tickets(string user)
     {
         using var customer = await aspire.CreateHostClientAsync("developer");
-        var id = await RaiseAsync(customer, $"Not for {user} {Guid.CreateVersion7()}", ("note.txt", Encoding.UTF8.GetBytes("note")));
+        var id = await RaiseAsync(
+            customer,
+            $"Not for {user} {Guid.CreateVersion7()}",
+            ("note.txt", Encoding.UTF8.GetBytes("note")));
         var attachment = (await Json(customer, $"/tickets/tickets/{id}"))["attachments"]![0]!["id"]!.GetValue<Guid>();
         using var client = await aspire.CreateHostClientAsync(user);
 
         using var form = Form($"From {user}");
         using var raised = await client.PostAsync(Tickets, form, TestContext.Current.CancellationToken);
-        using var list = await client.GetAsync(new Uri("/tickets/tickets?page=1&pageSize=100", UriKind.Relative), TestContext.Current.CancellationToken);
-        using var ticket = await client.GetAsync(new Uri($"/tickets/tickets/{id}", UriKind.Relative), TestContext.Current.CancellationToken);
-        using var download = await client.GetAsync(new Uri($"/tickets/tickets/{id}/attachments/{attachment}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var list = await client.GetAsync(
+            new Uri("/tickets/tickets?page=1&pageSize=100", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        using var ticket = await client.GetAsync(
+            new Uri($"/tickets/tickets/{id}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        using var download = await client.GetAsync(
+            new Uri($"/tickets/tickets/{id}/attachments/{attachment}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         raised.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         list.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -181,15 +207,22 @@ public class TicketsSignInTests(AspireFixture aspire)
         download.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    private static async Task<Guid> RaiseAsync(HttpClient client, string subject, params (string FileName, byte[] Content)[] files)
+    private static async Task<Guid> RaiseAsync(
+        HttpClient client,
+        string subject,
+        params (string FileName, byte[] Content)[] files)
     {
         using var form = Form(subject, files);
         using var raised = await client.PostAsync(Tickets, form, TestContext.Current.CancellationToken);
-        raised.StatusCode.ShouldBe(HttpStatusCode.Created, await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        raised.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return await raised.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
     }
 
-    private static MultipartFormDataContent Form(string subject, params (string FileName, byte[] Content)[] files)
+    private static MultipartFormDataContent Form(
+        string subject,
+        params (string FileName, byte[] Content)[] files)
     {
         var form = new MultipartFormDataContent
         {
@@ -211,9 +244,13 @@ public class TicketsSignInTests(AspireFixture aspire)
     private static List<DateTimeOffset> RaisedAt(JsonObject list) =>
         [.. list["items"]!.AsArray().Select(item => item!["raisedAt"]!.GetValue<DateTimeOffset>())];
 
-    private static async Task<JsonObject> Json(HttpClient client, string path)
+    private static async Task<JsonObject> Json(
+        HttpClient client,
+        string path)
     {
-        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(path, UriKind.Relative),
+            TestContext.Current.CancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, $"GET {path}");
         return (await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!;
     }

@@ -6,9 +6,12 @@ namespace FabricPilot.Integration.Tests;
 /// The tickets module's sample policy tickets.manage requires the realm role manager and the claim
 /// department=finance: developer holds both, clerk only the role, analyst only the claim.
 /// </summary>
+[Trait("Module", "Tickets")]
 public class TicketsClaimTests(AspireFixture aspire)
 {
-    private static readonly Uri ManagePermission = new("/tickets/permissions/manage", UriKind.Relative);
+    private static readonly Uri ManagePermission = new(
+        "/tickets/permissions/manage",
+        UriKind.Relative);
 
     [Fact]
     public async Task A_user_with_the_manager_role_in_the_finance_department_is_allowed()

@@ -28,10 +28,7 @@ public static class CurrentPassages
         {
             var found = await search(asked, cancellationToken);
             var passages = await CurrentAsync(found, articles, cancellationToken);
-            if (passages.Count >= count || found.Count < asked)
-            {
-                return [.. passages.Take(count)];
-            }
+            if (passages.Count >= count || found.Count < asked) return [.. passages.Take(count)];
         }
     }
 
@@ -47,7 +44,9 @@ public static class CurrentPassages
         HashSet<ArticleId> ids = [.. chunks.Select(chunk => chunk.Article)];
         var current = (await articles(ids, cancellationToken))
             .Where(article => article.State == ArticleState.Published && !article.NeedsIndexing)
-            .ToDictionary(article => article.Id, article => (article.Title, Chunks: ArticleChunks.Of(article.Title, article.Body)));
+            .ToDictionary(
+                article => article.Id,
+                article => (article.Title, Chunks: ArticleChunks.Of(article.Title, article.Body)));
 
         return [.. chunks
             .Where(chunk => current.TryGetValue(chunk.Article, out var article) && article.Chunks.Contains(chunk.Text))

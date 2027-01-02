@@ -13,7 +13,9 @@ public sealed class ContractConfiguration : IEntityTypeConfiguration<Contract>
 
         builder.ToTable("contracts");
         builder.HasKey(contract => contract.Id);
-        builder.Property(contract => contract.Id).HasColumnName("id").HasConversion(id => id.Value, value => new ContractId(value)).ValueGeneratedNever();
+        builder.Property(contract => contract.Id).HasColumnName("id").HasConversion(
+            id => id.Value,
+            value => new ContractId(value)).ValueGeneratedNever();
         builder.Property(contract => contract.Product).HasColumnName("product").HasMaxLength(Contract.MaximumProductLength).IsRequired();
         builder.Property(contract => contract.StartsOn).HasColumnName("starts_on").IsRequired();
         builder.Property(contract => contract.EndsOn).HasColumnName("ends_on").IsRequired();

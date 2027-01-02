@@ -5,5 +5,7 @@ public static class ContractErrors
 {
     public static ContractError InvalidProduct(int maximum) => new InvalidProduct(maximum);
 
-    public static ContractError EndsBeforeItStarts(DateOnly startsOn, DateOnly endsOn) => new EndsBeforeItStarts(startsOn, endsOn);
+    public static ContractError EndsBeforeItStarts(
+        DateOnly startsOn,
+        DateOnly endsOn) => new EndsBeforeItStarts(startsOn, endsOn);
 }

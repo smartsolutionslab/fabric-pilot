@@ -12,7 +12,9 @@ internal sealed class TicketTenantBinding : ExpressionVisitor
     private readonly ParameterExpression tenant;
     private readonly Expression tenantOfTicket;
 
-    private TicketTenantBinding(ParameterExpression tenant, Expression tenantOfTicket)
+    private TicketTenantBinding(
+        ParameterExpression tenant,
+        Expression tenantOfTicket)
     {
         this.tenant = tenant;
         this.tenantOfTicket = tenantOfTicket;
@@ -33,7 +35,9 @@ internal sealed class TicketTenantBinding : ExpressionVisitor
 
     protected override Expression VisitParameter(ParameterExpression node) => node == tenant ? tenantOfTicket : node;
 
-    private sealed class ParameterReplacement(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+    private sealed class ParameterReplacement(
+        ParameterExpression from,
+        ParameterExpression to) : ExpressionVisitor
     {
         protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : node;
     }

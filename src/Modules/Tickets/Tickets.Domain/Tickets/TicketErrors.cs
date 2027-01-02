@@ -9,7 +9,9 @@ public static class TicketErrors
 
     public static TicketError TooManyAttachments(int maximum) => new TooManyAttachments(maximum);
 
-    public static TicketError AttachmentTooLarge(string fileName, long maximumSize) => new AttachmentTooLarge(fileName, maximumSize);
+    public static TicketError AttachmentTooLarge(
+        string fileName,
+        long maximumSize) => new AttachmentTooLarge(fileName, maximumSize);
 
     public static TicketError InvalidAttachmentName(int maximum) => new InvalidAttachmentName(maximum);
 

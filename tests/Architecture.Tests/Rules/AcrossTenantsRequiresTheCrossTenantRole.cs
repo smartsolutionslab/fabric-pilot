@@ -1,12 +1,10 @@
 using FabricPilot.BuildingBlocks.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
-using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace FabricPilot.Architecture.Tests.Rules;
@@ -22,40 +20,48 @@ public sealed class AcrossTenantsRequiresTheCrossTenantRole : IArchitectureRule
 {
     public string Description => $"Every endpoint mapped with AcrossTenants() requires the role {CrossTenantRole.Name} (CrossTenantRole.Name).";
 
+    public RuleScope Scope(ArchitectureModel model) => MappedHosts.EndpointsOf(model, typeof(Program));
+
+    public RuleProbe Probe => RuleProbe.Mapping(endpoints =>
+        endpoints.MapGet("/planted", () => "planted").AcrossTenants());
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        return [.. Unguarded(Environments.Development)
-            .Concat(Unguarded(Environments.Production))
+        return [.. Unguarded(model, Environments.Development)
+            .Concat(Unguarded(model, Environments.Production))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
     }
 
-    private static List<string> Unguarded(string environment)
+    private static List<string> Unguarded(
+        ArchitectureModel model,
+        string environment) =>
+        [.. model.HostsOf([typeof(Program)], environment).SelectMany(Unguarded)];
+
+    private static List<string> Unguarded(IServiceProvider services)
     {
-        using var host = new MappedHost(environment);
-        var policies = host.Services.GetRequiredService<IAuthorizationPolicyProvider>();
-        return [.. host.Services.GetRequiredService<EndpointDataSource>().Endpoints
+        var policies = services.GetRequiredService<IAuthorizationPolicyProvider>();
+        return [.. services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.Metadata.GetMetadata<ReadsAcrossTenants>() is not null)
             .Where(endpoint => !RequiresTheRole(endpoint, policies))
             .Select(endpoint => $"{Name(endpoint)} reads across tenants (AcrossTenants()), but its authorization does not require the role {CrossTenantRole.Name} (CrossTenantRole.Name). Name a policy that does, such as <Module>PolicyNames.ReadAllTenants.")];
     }
 
-    private static bool RequiresTheRole(RouteEndpoint endpoint, IAuthorizationPolicyProvider policies)
+    private static bool RequiresTheRole(
+        RouteEndpoint endpoint,
+        IAuthorizationPolicyProvider policies)
     {
-        if (endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
-        {
-            return false;
-        }
+        if (endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null) return false;
 
         var policy = AuthorizationPolicy.CombineAsync(
             policies,
             endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>(),
             endpoint.Metadata.GetOrderedMetadata<AuthorizationPolicy>()).GetAwaiter().GetResult();
 
-        return policy is not null && policy.Requirements
+        return policy is { Requirements: var requirements } && requirements
             .OfType<RolesAuthorizationRequirement>()
             .Any(requirement => requirement.AllowedRoles.All(role => role == CrossTenantRole.Name));
     }
@@ -65,21 +71,5 @@ public sealed class AcrossTenantsRequiresTheCrossTenantRole : IArchitectureRule
         var methods = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [];
         var route = "/" + endpoint.RoutePattern.RawText?.TrimStart('/');
         return methods.Count == 0 ? route : $"{string.Join(',', methods)} {route}";
-    }
-
-    /// <summary>
-    /// The host with every endpoint mapped but nothing started: no hosted service runs, so the configuration Aspire
-    /// would provide only has to be present, never reachable.
-    /// </summary>
-    private sealed class MappedHost(string environment) : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment(environment);
-            builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", "amqp://localhost");
-            builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
-        }
     }
 }

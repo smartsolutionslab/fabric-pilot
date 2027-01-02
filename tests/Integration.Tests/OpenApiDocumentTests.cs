@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace FabricPilot.Integration.Tests;
 
+[Trait("Module", "All")]
 public class OpenApiDocumentTests(AspireFixture aspire)
 {
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
@@ -12,7 +13,9 @@ public class OpenApiDocumentTests(AspireFixture aspire)
     public async Task The_frontends_copy_of_the_openapi_document_is_current()
     {
         using var client = aspire.CreateHostClient();
-        var served = JsonNode.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken))!.AsObject();
+        var served = JsonNode.Parse(await client.GetStringAsync(
+            new Uri("/openapi/v1.json", UriKind.Relative),
+            TestContext.Current.CancellationToken))!.AsObject();
         // Where the host happened to listen is not part of the API; the frontend calls it through /api.
         served.Remove("servers");
         var expected = served.ToJsonString(Indented) + "\n";
@@ -24,17 +27,15 @@ public class OpenApiDocumentTests(AspireFixture aspire)
             await File.WriteAllTextAsync(path, expected, TestContext.Current.CancellationToken);
         }
 
-        actual.ShouldBe(expected, "web/app/openapi.json was stale and has been rewritten: commit it and run pnpm codegen in web/app.");
+        var stale = "web/app/openapi.json was stale and has been rewritten: commit it and run pnpm codegen in web/app.";
+        actual.ShouldBe(expected, stale);
     }
 
     private static string RepositoryRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "build.proj")))
-            {
-                return directory.FullName;
-            }
+            if (File.Exists(Path.Combine(directory.FullName, "build.proj"))) return directory.FullName;
         }
 
         throw new InvalidOperationException("No build.proj above " + AppContext.BaseDirectory);

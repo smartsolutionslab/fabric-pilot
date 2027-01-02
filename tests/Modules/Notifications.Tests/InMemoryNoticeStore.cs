@@ -22,13 +22,19 @@ internal sealed class InMemoryNoticeStore : INoticeStore
 
     public void Add(Notice notice) => pending.Add(notice);
 
-    public Task<Option<Notice>> FindCausedByAsync(Guid eventIdentifier, CancellationToken cancellationToken)
+    public Task<Option<Notice>> FindCausedByAsync(
+        Guid eventIdentifier,
+        CancellationToken cancellationToken)
     {
         var notice = Visible().SingleOrDefault(candidate => candidate.CausingEvent == eventIdentifier);
         return Task.FromResult(notice is null ? Option<Notice>.None : Option<Notice>.Some(notice));
     }
 
-    public Task<PagedResult<NoticeDto>> ListAsync(string recipient, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public Task<PagedResult<NoticeDto>> ListAsync(
+        string recipient,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();

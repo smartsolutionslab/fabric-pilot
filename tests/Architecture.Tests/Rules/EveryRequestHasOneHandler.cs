@@ -7,11 +7,25 @@ public sealed class EveryRequestHasOneHandler : IArchitectureRule
 
     public string Description => "Every command and query in an Application assembly has exactly one handler there.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Application");
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedQuery.cs",
+        """
+        using FabricPilot.BuildingBlocks.Messaging;
+
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public sealed record PlantedQuery : IQuery<string>;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        foreach (var assembly in model.ModuleAssemblies.Where(assembly => assembly.GetName().Name!.EndsWith(".Application", StringComparison.Ordinal)))
+        foreach (var assembly in model.ModuleAssemblies.Where(assembly => assembly.GetName().Name!.EndsWith(
+            ".Application",
+            StringComparison.Ordinal)))
         {
             var types = assembly.GetTypes();
             var handled = types

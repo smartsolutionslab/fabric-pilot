@@ -13,7 +13,13 @@ public class InvoiceTests
     {
         var id = InvoiceId.New();
 
-        var result = Invoice.Issue(id, "  2026-0042  ", IssuedOn, DueOn, "EUR", [Line("Managed printing", 3, 49.90m), Line("Toner", 2, 12.50m)]);
+        var result = Invoice.Issue(
+            id,
+            "  2026-0042  ",
+            IssuedOn,
+            DueOn,
+            "EUR",
+            [Line("Managed printing", 3, 49.90m), Line("Toner", 2, 12.50m)]);
 
         result.IsSuccess.ShouldBeTrue();
         var invoice = result.Value;
@@ -29,7 +35,13 @@ public class InvoiceTests
     [Fact]
     public void A_lines_amount_is_its_quantity_times_its_unit_price_and_the_total_is_the_sum_of_the_amounts()
     {
-        var invoice = Invoice.Issue(InvoiceId.New(), "2026-0042", IssuedOn, DueOn, "EUR", [Line("Managed printing", 3, 49.90m), Line("Toner", 2, 12.50m)]).Value;
+        var invoice = Invoice.Issue(
+            InvoiceId.New(),
+            "2026-0042",
+            IssuedOn,
+            DueOn,
+            "EUR",
+            [Line("Managed printing", 3, 49.90m), Line("Toner", 2, 12.50m)]).Value;
 
         invoice.Lines.Select(line => line.Amount).ShouldBe([149.70m, 25.00m]);
         invoice.Total.ShouldBe(174.70m);
@@ -52,7 +64,13 @@ public class InvoiceTests
     public void Issuing_another_invoice_with_the_same_line_leaves_the_first_invoice_as_it_was()
     {
         var toner = Line("Toner", 2, 12.50m);
-        var first = Invoice.Issue(InvoiceId.New(), "2026-0042", IssuedOn, DueOn, "EUR", [Line("Paper", 1, 5m), toner]).Value;
+        var first = Invoice.Issue(
+            InvoiceId.New(),
+            "2026-0042",
+            IssuedOn,
+            DueOn,
+            "EUR",
+            [Line("Paper", 1, 5m), toner]).Value;
 
         Invoice.Issue(InvoiceId.New(), "2026-0043", IssuedOn, DueOn, "EUR", [toner]);
 
@@ -62,7 +80,13 @@ public class InvoiceTests
     [Fact]
     public void An_invoice_may_be_due_on_the_day_it_is_issued()
     {
-        Invoice.Issue(InvoiceId.New(), "2026-0042", IssuedOn, IssuedOn, "EUR", [Line("Toner", 1, 12.50m)]).IsSuccess.ShouldBeTrue();
+        Invoice.Issue(
+            InvoiceId.New(),
+            "2026-0042",
+            IssuedOn,
+            IssuedOn,
+            "EUR",
+            [Line("Toner", 1, 12.50m)]).IsSuccess.ShouldBeTrue();
     }
 
     [Theory]
@@ -95,7 +119,13 @@ public class InvoiceTests
     [Fact]
     public void An_invoice_due_before_it_is_issued_is_refused()
     {
-        var result = Invoice.Issue(InvoiceId.New(), "2026-0042", IssuedOn, IssuedOn.AddDays(-1), "EUR", [Line("Toner", 1, 12.50m)]);
+        var result = Invoice.Issue(
+            InvoiceId.New(),
+            "2026-0042",
+            IssuedOn,
+            IssuedOn.AddDays(-1),
+            "EUR",
+            [Line("Toner", 1, 12.50m)]);
 
         result.Error.Value.ShouldBeOfType<DueBeforeIssued>().Code.ShouldBe("billing.due-before-issued");
     }
@@ -115,7 +145,9 @@ public class InvoiceTests
     [Fact]
     public void An_invoice_with_the_most_lines_is_issued()
     {
-        List<InvoiceLine> lines = [.. Enumerable.Range(1, Invoice.MaximumLines).Select(number => Line($"Item {number}", 1, 1m))];
+        List<InvoiceLine> lines = [.. Enumerable.Range(
+            1,
+            Invoice.MaximumLines).Select(number => Line($"Item {number}", 1, 1m))];
 
         var invoice = Invoice.Issue(InvoiceId.New(), "2026-0042", IssuedOn, DueOn, "EUR", lines).Value;
 
@@ -142,9 +174,15 @@ public class InvoiceTests
     [InlineData("Toner", 1, "-0.01")]
     [InlineData("Toner", 1, "0.001")]
     [InlineData("Toner", 1, "10000000")]
-    public void A_line_without_a_description_a_quantity_from_1_to_9999_or_a_unit_price_in_whole_cents_up_to_the_most_is_refused(string description, int quantity, string unitPrice)
+    public void A_line_without_a_description_a_quantity_from_1_to_9999_or_a_unit_price_in_whole_cents_up_to_the_most_is_refused(
+        string description,
+        int quantity,
+        string unitPrice)
     {
-        var result = InvoiceLine.Describe(description, quantity, decimal.Parse(unitPrice, System.Globalization.CultureInfo.InvariantCulture));
+        var result = InvoiceLine.Describe(
+            description,
+            quantity,
+            decimal.Parse(unitPrice, System.Globalization.CultureInfo.InvariantCulture));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Value.ShouldBeOfType<InvalidInvoiceLine>().Code.ShouldBe("billing.invalid-invoice-line");
@@ -161,10 +199,16 @@ public class InvoiceTests
     [Fact]
     public void A_line_at_the_edges_of_its_ranges_is_described()
     {
-        InvoiceLine.Describe(new string('x', InvoiceLine.MaximumDescriptionLength), InvoiceLine.MaximumQuantity, InvoiceLine.MaximumUnitPrice).IsSuccess.ShouldBeTrue();
+        InvoiceLine.Describe(
+            new string('x', InvoiceLine.MaximumDescriptionLength),
+            InvoiceLine.MaximumQuantity,
+            InvoiceLine.MaximumUnitPrice).IsSuccess.ShouldBeTrue();
         InvoiceLine.Describe("Free sample", 1, 0m).IsSuccess.ShouldBeTrue();
     }
 
-    private static InvoiceLine Line(string description, int quantity, decimal unitPrice) =>
+    private static InvoiceLine Line(
+        string description,
+        int quantity,
+        decimal unitPrice) =>
         InvoiceLine.Describe(description, quantity, unitPrice).Value;
 }

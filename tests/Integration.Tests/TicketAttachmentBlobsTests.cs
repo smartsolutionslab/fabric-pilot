@@ -1,3 +1,4 @@
+using FabricPilot.BuildingBlocks.Blobs;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -17,6 +18,7 @@ namespace FabricPilot.Integration.Tests;
 /// The attachments' blob store itself, against the AppHost's Azurite, with the ticket lookup that runs before it in
 /// the host left out: a blob's name opens a file only for the tenant that stored it.
 /// </summary>
+[Trait("Module", "Tickets")]
 public class TicketAttachmentBlobsTests(AspireFixture aspire)
 {
     private static readonly Uri Tickets = new("/tickets/tickets", UriKind.Relative);
@@ -48,15 +50,17 @@ public class TicketAttachmentBlobsTests(AspireFixture aspire)
     }
 
     /// <summary>What the store opens under the name within the tenant, or null when it opens nothing.</summary>
-    private static async Task<byte[]?> OpenAsync(ServiceProvider services, string tenantId, string name)
+    private static async Task<byte[]?> OpenAsync(
+        ServiceProvider services,
+        string tenantId,
+        string name)
     {
         using var tenant = TenantScope.Begin(tenantId);
         await using var scope = services.CreateAsyncScope();
-        var opened = await scope.ServiceProvider.GetRequiredService<IBlobStore>().OpenReadAsync(name, TestContext.Current.CancellationToken);
-        if (!opened.HasValue)
-        {
-            return null;
-        }
+        var opened = await scope.ServiceProvider.GetRequiredService<IBlobStore>().OpenReadAsync(
+            name,
+            TestContext.Current.CancellationToken);
+        if (!opened.HasValue) return null;
 
         await using var stream = opened.Value;
         using var copy = new MemoryStream();
@@ -65,7 +69,9 @@ public class TicketAttachmentBlobsTests(AspireFixture aspire)
     }
 
     /// <summary>Raises a ticket with one attachment as the user, through the host; its id and the attachment's.</summary>
-    private async Task<(Guid Ticket, Guid Attachment)> RaiseAsync(string user, byte[] content)
+    private async Task<(Guid Ticket, Guid Attachment)> RaiseAsync(
+        string user,
+        byte[] content)
     {
         using var client = await aspire.CreateHostClientAsync(user);
         using var file = new ByteArrayContent(content);
@@ -78,10 +84,14 @@ public class TicketAttachmentBlobsTests(AspireFixture aspire)
             { file, "attachments", "secret.txt" },
         };
         using var raised = await client.PostAsync(Tickets, form, TestContext.Current.CancellationToken);
-        raised.StatusCode.ShouldBe(HttpStatusCode.Created, await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        raised.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var ticket = await raised.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 
-        var read = await client.GetFromJsonAsync<JsonObject>(new Uri($"/tickets/tickets/{ticket}", UriKind.Relative), TestContext.Current.CancellationToken);
+        var read = await client.GetFromJsonAsync<JsonObject>(
+            new Uri($"/tickets/tickets/{ticket}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
         return (ticket, read!["attachments"]![0]!["id"]!.GetValue<Guid>());
     }
 }

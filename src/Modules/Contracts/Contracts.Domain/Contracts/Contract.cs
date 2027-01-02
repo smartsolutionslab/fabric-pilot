@@ -11,7 +11,12 @@ public sealed class Contract : AggregateRoot<ContractId>
     /// <summary>How many days before its renewal date a contract is up for renewal.</summary>
     public const int RenewalWindowDays = 90;
 
-    private Contract(ContractId id, string product, DateOnly startsOn, DateOnly endsOn, DateOnly? renewsOn)
+    private Contract(
+        ContractId id,
+        string product,
+        DateOnly startsOn,
+        DateOnly endsOn,
+        DateOnly? renewsOn)
         : base(id)
     {
         Product = product;
@@ -31,11 +36,18 @@ public sealed class Contract : AggregateRoot<ContractId>
     /// <summary>The first day of the next term, the day after <see cref="EndsOn"/>; empty for a contract that ends without renewing.</summary>
     public DateOnly? RenewsOn { get; private set; }
 
-    public static Result<Contract, ContractError> Conclude(ContractId id, string product, DateOnly startsOn, DateOnly endsOn, ContractRenewal renewal)
+    public static Result<Contract, ContractError> Conclude(
+        ContractId id,
+        string product,
+        DateOnly startsOn,
+        DateOnly endsOn,
+        ContractRenewal renewal)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(product).IsNotNull();
-        Ensure.That((int)renewal, nameof(renewal)).Satisfies(value => Enum.IsDefined((ContractRenewal)value), $"{renewal} is not a contract renewal.");
+        Ensure.That((int)renewal, nameof(renewal)).Satisfies(
+            value => Enum.IsDefined((ContractRenewal)value),
+            $"{renewal} is not a contract renewal.");
 
         product = product.Trim();
         if (product.Length == 0 || product.Length > MaximumProductLength)
@@ -43,10 +55,7 @@ public sealed class Contract : AggregateRoot<ContractId>
             return Failure(ContractErrors.InvalidProduct(MaximumProductLength));
         }
 
-        if (endsOn < startsOn)
-        {
-            return Failure(ContractErrors.EndsBeforeItStarts(startsOn, endsOn));
-        }
+        if (endsOn < startsOn) return Failure(ContractErrors.EndsBeforeItStarts(startsOn, endsOn));
 
         DateOnly? renewsOn = renewal == ContractRenewal.Renews ? endsOn.AddDays(1) : null;
         return Success(new Contract(id, product, startsOn, endsOn, renewsOn));

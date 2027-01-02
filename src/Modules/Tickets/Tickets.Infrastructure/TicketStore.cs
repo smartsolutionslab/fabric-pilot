@@ -19,30 +19,44 @@ public sealed class TicketStore(TicketsDbContext context) : ITicketStore
     private const string TenantProperty = "TenantId";
 
     /// <summary>Reads a ticket's tenant in a query: its shadow property, never a property of the domain class.</summary>
-    public static Expression<Func<Ticket, string>> TenantOf { get; } = ticket => EF.Property<string>(ticket, TenantProperty);
+    public static Expression<Func<Ticket, string>> TenantOf { get; } = ticket => EF.Property<string>(
+        ticket,
+        TenantProperty);
 
     public void Add(Ticket ticket) => context.Add(ticket);
 
-    public async Task<Option<Ticket>> ReadAsync(TicketId id, CancellationToken cancellationToken)
+    public async Task<Option<Ticket>> ReadAsync(
+        TicketId id,
+        CancellationToken cancellationToken)
     {
-        var ticket = await context.Set<Ticket>().AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+        var ticket = await context.Set<Ticket>().AsNoTracking().SingleOrDefaultAsync(
+            candidate => candidate.Id == id,
+            cancellationToken);
         return ticket is null ? Option<Ticket>.None : Option<Ticket>.Some(ticket);
     }
 
-    public async Task<Option<Ticket>> FindAsync(TicketId id, CancellationToken cancellationToken)
+    public async Task<Option<Ticket>> FindAsync(
+        TicketId id,
+        CancellationToken cancellationToken)
     {
-        var ticket = await context.Set<Ticket>().SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+        var ticket = await context.Set<Ticket>().SingleOrDefaultAsync(
+            candidate => candidate.Id == id,
+            cancellationToken);
         return ticket is null ? Option<Ticket>.None : Option<Ticket>.Some(ticket);
     }
 
-    public async Task<Option<TenantTicket>> ReadWithTenantAsync(TicketId id, CancellationToken cancellationToken)
+    public async Task<Option<TenantTicket>> ReadWithTenantAsync(
+        TicketId id,
+        CancellationToken cancellationToken)
     {
         var found = await context.Set<Ticket>()
             .AsNoTracking()
             .Where(candidate => candidate.Id == id)
             .Select(ticket => new { Tenant = EF.Property<string>(ticket, TenantProperty), Ticket = ticket })
             .SingleOrDefaultAsync(cancellationToken);
-        return found is null ? Option<TenantTicket>.None : Option<TenantTicket>.Some(new TenantTicket(found.Tenant, found.Ticket));
+        return found is null ? Option<TenantTicket>.None : Option<TenantTicket>.Some(new TenantTicket(
+            found.Tenant,
+            found.Ticket));
     }
 
     public async Task<PagedResult<QueuedTicketDto>> ListQueueAsync(
@@ -68,7 +82,11 @@ public sealed class TicketStore(TicketsDbContext context) : ITicketStore
         return new PagedResult<QueuedTicketDto>(items, total, page.Value, pageSize.Value);
     }
 
-    public async Task<PagedResult<TicketSummaryDto>> ListAsync(Sorting<TicketSortField> sorting, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<PagedResult<TicketSummaryDto>> ListAsync(
+        Sorting<TicketSortField> sorting,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(sorting).IsNotNull();
         Ensure.That(page).IsNotNull();

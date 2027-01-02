@@ -8,6 +8,19 @@ public sealed class EveryDomainEventHasAReaction : IArchitectureRule
 {
     public string Description => "Every domain event in a Domain project is sealed and has a reaction the dispatcher delivers to (DomainEventReactions), unless it is marked [DeliberatelyUnhandled]; every reaction is one the dispatcher delivers to.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.OfModules(model).And(RuleScope.OfModules(model, "Domain", "Application"));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Domain/PlantedHappened.cs",
+        """
+        using FabricPilot.BuildingBlocks.Domain;
+
+        namespace FabricPilot.Modules.Planted.Domain;
+
+        public sealed record PlantedHappened : IDomainEvent;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

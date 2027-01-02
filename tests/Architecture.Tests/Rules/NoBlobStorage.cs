@@ -1,0 +1,46 @@
+namespace FabricPilot.Architecture.Tests.Rules;
+
+public sealed class NoBlobStorage : IArchitectureRule
+{
+    private const string AzureStorage = "Azure.Storage";
+
+    public string Description => "No module references the Azure Storage SDK: this project stores no files outside its database.";
+
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedClient.cs",
+        """
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public static class PlantedClient
+        {
+            public static int Send() => Azure.Storage.Planted.PlantedPackage.Send();
+        }
+        """).With(
+        "src/Azure.Storage.Planted/PlantedPackage.cs",
+        """
+        namespace Azure.Storage.Planted;
+
+        public static class PlantedPackage
+        {
+            public static int Send() => 1;
+        }
+        """);
+
+    public IEnumerable<string> Violations(ArchitectureModel model)
+    {
+        Ensure.That(model).IsNotNull();
+
+        foreach (var assembly in model.ModuleAssemblies)
+        {
+            foreach (var reference in assembly.GetReferencedAssemblies().Select(reference => reference.Name!).Where(IsAzureStorage).Order(StringComparer.Ordinal))
+            {
+                yield return $"{assembly.GetName().Name} references {reference}, but this project stores no files outside its database (backend.blob-storage: none).";
+            }
+        }
+    }
+
+    private static bool IsAzureStorage(string reference) =>
+        reference == AzureStorage || reference.StartsWith(AzureStorage + ".", StringComparison.Ordinal);
+}

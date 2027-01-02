@@ -20,10 +20,7 @@ public sealed record TenantRole
     public static Result<TenantRole, TenantUserError> From(string name)
     {
         var role = All.FirstOrDefault(candidate => string.Equals(candidate.Name, name, StringComparison.Ordinal));
-        if (role is null)
-        {
-            return Failure(TenantUserErrors.RoleNotGrantable(name));
-        }
+        if (role is null) return Failure(TenantUserErrors.RoleNotGrantable(name));
 
         return Success(role);
     }

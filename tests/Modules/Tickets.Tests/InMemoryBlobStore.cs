@@ -1,3 +1,4 @@
+using FabricPilot.BuildingBlocks.Blobs;
 using FabricPilot.Modules.Tickets.Application;
 
 namespace FabricPilot.Modules.Tickets.Tests;
@@ -7,7 +8,10 @@ internal sealed class InMemoryBlobStore : IBlobStore
 {
     public Dictionary<string, byte[]> Blobs { get; } = [];
 
-    public async Task UploadAsync(string name, Stream content, CancellationToken cancellationToken)
+    public async Task UploadAsync(
+        string name,
+        Stream content,
+        CancellationToken cancellationToken)
     {
         Ensure.That(content).IsNotNull();
 
@@ -16,6 +20,10 @@ internal sealed class InMemoryBlobStore : IBlobStore
         Blobs[name] = copy.ToArray();
     }
 
-    public Task<Option<Stream>> OpenReadAsync(string name, CancellationToken cancellationToken) =>
-        Task.FromResult(Blobs.TryGetValue(name, out var content) ? Option<Stream>.Some(new MemoryStream(content, writable: false)) : Option<Stream>.None);
+    public Task<Option<Stream>> OpenReadAsync(
+        string name,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(Blobs.TryGetValue(name, out var content) ? Option<Stream>.Some(new MemoryStream(
+            content,
+            writable: false)) : Option<Stream>.None);
 }

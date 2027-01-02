@@ -62,7 +62,13 @@ public class ResendInvitationTests
         directory.ReceivedCalls().ShouldBeEmpty();
     }
 
-    private static Task<Result<Unit, ApiError>> Handle(ITenantUserDirectory directory, string? tenantId, ResendInvitation command) =>
-        new ResendInvitationHandler(DirectoryUsers.Tenant(tenantId), directory, NullLogger<ResendInvitationHandler>.Instance)
+    private static Task<Result<Unit, ApiError>> Handle(
+        ITenantUserDirectory directory,
+        string? tenantId,
+        ResendInvitation command) =>
+        new ResendInvitationHandler(
+            DirectoryUsers.Tenant(tenantId),
+            directory,
+            NullLogger<ResendInvitationHandler>.Instance)
             .HandleAsync(command, TestContext.Current.CancellationToken);
 }

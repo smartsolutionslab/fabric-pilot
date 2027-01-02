@@ -1,5 +1,6 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 using Aspire.Hosting.Testing;
 
 [assembly: AssemblyFixture(typeof(FabricPilot.Rag.Tests.ApplicationDatabase))]
@@ -28,12 +29,12 @@ public sealed class ApplicationDatabase : IAsyncLifetime
         using var timeout = new CancellationTokenSource(StartupTimeout);
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(timeout.Token);
 
-        var postgres = builder.Resources.OfType<PostgresServerResource>().Single();
+        var postgres = builder.Resources.OfType<PostgresServerResource>().Single(resource => resource.Name == "postgres");
         HashSet<IResource> database =
         [
             postgres,
             postgres.PasswordParameter,
-            .. builder.Resources.OfType<PostgresDatabaseResource>(),
+            .. builder.Resources.OfType<PostgresDatabaseResource>().Where(resource => resource.Parent == postgres),
             .. builder.Resources.Where(resource => resource.Name == MigrationRunner),
         ];
         if (postgres.UserNameParameter is { } user)
@@ -43,7 +44,15 @@ public sealed class ApplicationDatabase : IAsyncLifetime
 
         // Only what runs a process of its own, and the parameters, are removed: the blob storage emulator the runner
         // waits for is an Azure resource, which starts through Azure's provisioning resources and needs them kept.
-        foreach (var resource in builder.Resources.Where(resource => !database.Contains(resource) && resource is ContainerResource or ProjectResource or ExecutableResource or ParameterResource).ToList())
+        // Aspire builds every AddDotnetProject project in one build resource of its own (__dotnet-project-build) that a
+        // migration run waits for; it stays too, or the run waits for a build that never starts.
+        foreach (var resource in builder.Resources
+            .Where(resource => !database.Contains(resource)
+                && resource is ContainerResource or DotnetProjectResource or ExecutableResource or ParameterResource
+                && !resource.Name.StartsWith(
+                    "__dotnet-project-build",
+                    StringComparison.Ordinal))
+            .ToList())
         {
             builder.Resources.Remove(resource);
         }

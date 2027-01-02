@@ -19,7 +19,9 @@ public static class DispatcherTool
     /// </summary>
     /// <param name="dispatcher">Sends each call's request to its handler.</param>
     /// <param name="description">What the use case does, for the model: it reads this to decide when to call the tool.</param>
-    public static AIFunction For<TRequest>(IDispatcher dispatcher, string description)
+    public static AIFunction For<TRequest>(
+        IDispatcher dispatcher,
+        string description)
         where TRequest : class
     {
         Ensure.That(dispatcher).IsNotNull();
@@ -52,7 +54,10 @@ public static class DispatcherTool
         [.. request.GetInterfaces().Where(contract => contract.IsGenericType && Requests.Contains(contract.GetGenericTypeDefinition()))];
 
     /// <summary>The properties, by path (<c>Filter.Amounts</c>), whose type holds an Option as a collection's element or a dictionary's value.</summary>
-    private static IEnumerable<string> OptionsInCollections(Type type, string path, HashSet<Type> seen)
+    private static IEnumerable<string> OptionsInCollections(
+        Type type,
+        string path,
+        HashSet<Type> seen)
     {
         if (!seen.Add(type))
         {
@@ -62,7 +67,7 @@ public static class DispatcherTool
         foreach (var property in type.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance).Where(property => property.GetIndexParameters().Length == 0).OrderBy(property => property.MetadataToken))
         {
             var name = path.Length == 0 ? property.Name : $"{path}.{property.Name}";
-            var propertyType = IsOption(property.PropertyType) ? property.PropertyType.GetGenericArguments()[0] : property.PropertyType;
+            var propertyType = OptionJsonConverterFactory.IsOption(property.PropertyType) ? property.PropertyType.GetGenericArguments()[0] : property.PropertyType;
             var parts = Parts(propertyType);
             if (parts.Length > 0 && parts.Any(HoldsOption))
             {
@@ -90,10 +95,7 @@ public static class DispatcherTool
     /// </summary>
     private static Type[] Parts(Type type)
     {
-        if (type == typeof(string))
-        {
-            return [];
-        }
+        if (type == typeof(string)) return [];
 
         var enumerables = (type.IsInterface ? type.GetInterfaces().Prepend(type) : type.GetInterfaces())
             .Where(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IEnumerable<>))
@@ -109,15 +111,17 @@ public static class DispatcherTool
     /// </summary>
     private static bool HoldsOption(Type type) => HoldsOption(type, []);
 
-    private static bool HoldsOption(Type type, HashSet<Type> seen) =>
+    private static bool HoldsOption(
+        Type type,
+        HashSet<Type> seen) =>
         seen.Add(type)
-        && (IsOption(type)
+        && (OptionJsonConverterFactory.IsOption(type)
             || (type.IsGenericType && type.GetGenericArguments().Any(argument => HoldsOption(argument, seen)))
             || Parts(type).Any(element => HoldsOption(element, seen)));
 
-    private static bool IsOption(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Option<>);
-
     /// <summary>A type of the project's own, whose properties a tool's schema describes too.</summary>
     private static bool IsOwn(Type type) =>
-        !type.IsPrimitive && !type.IsEnum && type != typeof(string) && type.Namespace?.StartsWith("System", StringComparison.Ordinal) != true;
+        !type.IsPrimitive && !type.IsEnum && type != typeof(string) && type.Namespace?.StartsWith(
+            "System",
+            StringComparison.Ordinal) != true;
 }

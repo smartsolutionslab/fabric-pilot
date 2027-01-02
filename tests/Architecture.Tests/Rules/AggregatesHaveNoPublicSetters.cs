@@ -6,6 +6,28 @@ public sealed class AggregatesHaveNoPublicSetters : IArchitectureRule
 {
     public string Description => "No aggregate root exposes a public setter.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    /// <summary>It plants the base too: a project of event-sourced modules alone does not have it.</summary>
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Domain/PlantedOrder.cs",
+        """
+        using FabricPilot.BuildingBlocks.Domain;
+
+        namespace FabricPilot.Modules.Planted.Domain;
+
+        public sealed class PlantedOrder : AggregateRoot<int>
+        {
+            public int Size { get; set; }
+        }
+        """).With(
+        "src/FabricPilot.BuildingBlocks.Domain/AggregateRoot.cs",
+        """
+        namespace FabricPilot.BuildingBlocks.Domain;
+
+        public abstract class AggregateRoot<TIdentifier>;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

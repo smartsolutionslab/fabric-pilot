@@ -10,7 +10,10 @@ namespace FabricPilot.Evals;
 /// </summary>
 public static class SuggestedAnswers
 {
-    public static async Task<ChatResponse> AnswerAsync(IChatClient model, EvalExample example, CancellationToken cancellationToken)
+    public static async Task<ChatResponse> AnswerAsync(
+        IChatClient model,
+        EvalExample example,
+        CancellationToken cancellationToken)
     {
         Ensure.That(example).IsNotNull();
 

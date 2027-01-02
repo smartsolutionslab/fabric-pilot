@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 namespace FabricPilot.Integration.Tests;
 
 /// <summary>A customer lists their own tenant's contracts, with the renewal date the domain gives each, and never another tenant's.</summary>
+[Trait("Module", "Contracts")]
 public class ContractsListTests(AspireFixture aspire)
 {
     private const string Contracts = "/contracts/contracts?page=1&pageSize=100";
@@ -12,9 +13,30 @@ public class ContractsListTests(AspireFixture aspire)
     public async Task A_customer_sees_their_tenants_contracts_with_their_renewal_dates_and_not_another_tenants()
     {
         var renewingProduct = $"Managed printing {Guid.CreateVersion7()}";
-        var renewing = await StaffRecordedContracts.RecordAsync(aspire, "tenant-a", renewingProduct, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), renews: true, TestContext.Current.CancellationToken);
-        var ending = await StaffRecordedContracts.RecordAsync(aspire, "tenant-a", $"Migration project {Guid.CreateVersion7()}", new DateOnly(2026, 3, 1), new DateOnly(2026, 8, 31), renews: false, TestContext.Current.CancellationToken);
-        var otherTenants = await StaffRecordedContracts.RecordAsync(aspire, "tenant-b", $"Hosting {Guid.CreateVersion7()}", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), renews: true, TestContext.Current.CancellationToken);
+        var renewing = await StaffRecordedContracts.RecordAsync(
+            aspire,
+            "tenant-a",
+            renewingProduct,
+            new DateOnly(2026, 1, 1),
+            new DateOnly(2026, 12, 31),
+            renews: true,
+            TestContext.Current.CancellationToken);
+        var ending = await StaffRecordedContracts.RecordAsync(
+            aspire,
+            "tenant-a",
+            $"Migration project {Guid.CreateVersion7()}",
+            new DateOnly(2026, 3, 1),
+            new DateOnly(2026, 8, 31),
+            renews: false,
+            TestContext.Current.CancellationToken);
+        var otherTenants = await StaffRecordedContracts.RecordAsync(
+            aspire,
+            "tenant-b",
+            $"Hosting {Guid.CreateVersion7()}",
+            new DateOnly(2026, 1, 1),
+            new DateOnly(2026, 12, 31),
+            renews: true,
+            TestContext.Current.CancellationToken);
 
         using var client = await aspire.CreateHostClientAsync("visitor");
         var items = (await Json(client, Contracts))["items"]!.AsArray();
@@ -40,15 +62,23 @@ public class ContractsListTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.GetAsync(new Uri(Contracts, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(Contracts, UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    private static async Task<JsonNode> Json(HttpClient client, string path)
+    private static async Task<JsonNode> Json(
+        HttpClient client,
+        string path)
     {
-        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var response = await client.GetAsync(
+            new Uri(path, UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
     }
 }

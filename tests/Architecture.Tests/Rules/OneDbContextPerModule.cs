@@ -4,6 +4,18 @@ public sealed class OneDbContextPerModule : IArchitectureRule
 {
     public string Description => "Each module has at most one DbContext, in its Infrastructure project, deriving from ModuleDbContext.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Domain/PlantedDbContext.cs",
+        """
+        using Microsoft.EntityFrameworkCore;
+
+        namespace FabricPilot.Modules.Planted.Domain;
+
+        public sealed class PlantedDbContext : DbContext;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -28,10 +40,7 @@ public sealed class OneDbContextPerModule : IArchitectureRule
     {
         for (var current = type.BaseType; current is not null; current = current.BaseType)
         {
-            if (current.FullName == "Microsoft.EntityFrameworkCore.DbContext")
-            {
-                return !type.IsAbstract;
-            }
+            if (current.FullName == "Microsoft.EntityFrameworkCore.DbContext") return !type.IsAbstract;
         }
 
         return false;

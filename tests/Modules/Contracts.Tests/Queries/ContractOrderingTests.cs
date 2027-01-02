@@ -13,7 +13,10 @@ public class ContractOrderingTests
     [InlineData(ContractSortField.StartsOn, SortDirection.Descending, "Banana,Apple,Cherry")]
     [InlineData(ContractSortField.Product, SortDirection.Ascending, "Apple,Banana,Cherry")]
     [InlineData(ContractSortField.Product, SortDirection.Descending, "Cherry,Banana,Apple")]
-    public void Contracts_are_sorted_by_the_field_and_in_the_direction_asked_for(ContractSortField field, SortDirection direction, string expected)
+    public void Contracts_are_sorted_by_the_field_and_in_the_direction_asked_for(
+        ContractSortField field,
+        SortDirection direction,
+        string expected)
     {
         List<Contract> contracts =
         [
@@ -27,6 +30,9 @@ public class ContractOrderingTests
         sorted.Select(contract => contract.Product).ShouldBe(expected.Split(','));
     }
 
-    private static Contract Concluded(string product, DateOnly startsOn, DateOnly endsOn) =>
+    private static Contract Concluded(
+        string product,
+        DateOnly startsOn,
+        DateOnly endsOn) =>
         Contract.Conclude(ContractId.New(), product, startsOn, endsOn, ContractRenewal.Renews).Value;
 }

@@ -32,6 +32,21 @@ public sealed class AgentToolsGoThroughTheDispatcher : IArchitectureRule
 
     public string Description => "Every tool a module gives an agent is a command or query made with DispatcherTool.For<TRequest>, sent through IDispatcher; a module makes no AITool of its own.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedAgent.cs",
+        """
+        using Microsoft.Extensions.AI;
+
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public static class PlantedAgent
+        {
+            public static AITool Tool() => AIFunctionFactory.Create(() => "planted");
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -75,7 +90,10 @@ public sealed class AgentToolsGoThroughTheDispatcher : IArchitectureRule
 
             if (code == OpCodes.Newobj || code == OpCodes.Call || code == OpCodes.Callvirt)
             {
-                var member = method.Module.ResolveMember(BitConverter.ToInt32(il, position), typeArguments, methodArguments);
+                var member = method.Module.ResolveMember(
+                    BitConverter.ToInt32(il, position),
+                    typeArguments,
+                    methodArguments);
                 if (member is ConstructorInfo constructor && typeof(AITool).IsAssignableFrom(constructor.DeclaringType))
                 {
                     yield return $"new {constructor.DeclaringType!.Name}(...)";
@@ -96,15 +114,20 @@ public sealed class AgentToolsGoThroughTheDispatcher : IArchitectureRule
     /// </summary>
     private static bool KnowsTools(Assembly assembly) =>
         assembly == Abstractions
-        || assembly.GetReferencedAssemblies().Any(reference => reference.Name == ModelClients || reference.Name!.StartsWith(ModelClients + ".", StringComparison.Ordinal));
+        || assembly.GetReferencedAssemblies().Any(reference => reference.Name == ModelClients || reference.Name!.StartsWith(
+            ModelClients + ".",
+            StringComparison.Ordinal));
 
-    private static int OperandSize(OpCode code, byte[] il, int position) => code.OperandType switch
-    {
-        OperandType.InlineNone => 0,
-        OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-        OperandType.InlineVar => 2,
-        OperandType.InlineI8 or OperandType.InlineR => 8,
-        OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-        _ => 4,
-    };
+    private static int OperandSize(
+        OpCode code,
+        byte[] il,
+        int position) => code.OperandType switch
+        {
+            OperandType.InlineNone => 0,
+            OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+            OperandType.InlineVar => 2,
+            OperandType.InlineI8 or OperandType.InlineR => 8,
+            OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
+            _ => 4,
+        };
 }

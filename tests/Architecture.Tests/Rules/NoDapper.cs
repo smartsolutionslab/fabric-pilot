@@ -6,6 +6,28 @@ public sealed class NoDapper : IArchitectureRule
 
     public string Description => "No module references Dapper: this project's query handlers read through EF Core.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedReader.cs",
+        """
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public static class PlantedReader
+        {
+            public static int Read() => Dapper.PlantedPackage.Read();
+        }
+        """).With(
+        "src/Dapper/PlantedPackage.cs",
+        """
+        namespace Dapper;
+
+        public static class PlantedPackage
+        {
+            public static int Read() => 1;
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

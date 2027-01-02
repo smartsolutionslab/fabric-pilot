@@ -3,9 +3,12 @@ using System.Net;
 namespace FabricPilot.Integration.Tests;
 
 /// <summary>The billing module's sample policy billing.manage requires the realm role manager (and the claim department=finance), which developer holds and visitor does not.</summary>
+[Trait("Module", "Billing")]
 public class BillingRoleTests(AspireFixture aspire)
 {
-    private static readonly Uri ManagePermission = new("/billing/permissions/manage", UriKind.Relative);
+    private static readonly Uri ManagePermission = new(
+        "/billing/permissions/manage",
+        UriKind.Relative);
 
     [Fact]
     public async Task A_user_with_the_manager_role_is_allowed()

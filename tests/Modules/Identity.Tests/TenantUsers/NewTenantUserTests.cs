@@ -47,7 +47,9 @@ public class NewTenantUserTests
     [InlineData(" ", "User")]
     [InlineData("New", "")]
     [InlineData("New", " ")]
-    public void A_user_needs_a_first_and_a_last_name(string firstName, string lastName)
+    public void A_user_needs_a_first_and_a_last_name(
+        string firstName,
+        string lastName)
     {
         var user = NewTenantUser.Create("new.user@example.com", firstName, lastName);
 
@@ -60,7 +62,10 @@ public class NewTenantUserTests
     [Fact]
     public void A_name_longer_than_the_realm_keeps_is_refused()
     {
-        var user = NewTenantUser.Create("new.user@example.com", new string('a', NewTenantUser.MaximumLength + 1), "User");
+        var user = NewTenantUser.Create(
+            "new.user@example.com",
+            new string('a', NewTenantUser.MaximumLength + 1),
+            "User");
 
         user.IsFailure.ShouldBeTrue();
         user.Error.Value.ShouldBeOfType<InvalidName>();

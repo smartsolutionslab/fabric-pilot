@@ -1,13 +1,53 @@
 using System.Reflection;
+using Microsoft.CodeAnalysis;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FabricPilot.Architecture.Tests;
 
-/// <summary>The assemblies architecture rules look at.</summary>
+/// <summary>
+/// What architecture rules read: the project, or the example a rule's <see cref="RuleProbe"/> plants in its place. A rule
+/// that takes its input from here, and not from <see cref="Repository"/>, <see cref="Tests.Sources"/> or
+/// <see cref="MappedHosts"/>, can be run on its probe.
+/// </summary>
 public sealed class ArchitectureModel
 {
-    private ArchitectureModel(IReadOnlyList<Assembly> moduleAssemblies) => ModuleAssemblies = moduleAssemblies;
+    private readonly Lazy<IReadOnlyList<Assembly>> moduleAssemblies;
 
-    public IReadOnlyList<Assembly> ModuleAssemblies { get; }
+    private readonly Lazy<IReadOnlyList<SyntaxTree>> sources;
+
+    private readonly Func<IReadOnlyList<Type>, string, IEnumerable<IServiceProvider>> hosts;
+
+    internal ArchitectureModel(
+        string root,
+        Func<IReadOnlyList<Assembly>> moduleAssemblies,
+        Func<IReadOnlyList<SyntaxTree>> sources,
+        Func<IReadOnlyList<Type>, string, IEnumerable<IServiceProvider>> hosts)
+    {
+        Root = root;
+        this.moduleAssemblies = new Lazy<IReadOnlyList<Assembly>>(moduleAssemblies);
+        this.sources = new Lazy<IReadOnlyList<SyntaxTree>>(sources);
+        this.hosts = hosts;
+    }
+
+    /// <summary>The assembly of a project a probe plants outside the modules, or null.</summary>
+    internal Func<string, Assembly?> Named { get; init; } = _ => null;
+
+    /// <summary>The image of an assembly a probe compiles, or null.</summary>
+    internal Func<Assembly, Stream?> Image { get; init; } = _ => null;
+
+    /// <summary>What <see cref="RuleProbe.Configuring"/> adds to the services a rule runs; on the project, nothing.</summary>
+    internal Action<IServiceCollection> Configured { get; init; } = _ => { };
+
+    /// <summary>The rules a probe plants, in place of the project's.</summary>
+    internal Func<IReadOnlyList<IArchitectureRule>> Planted { get; init; } = () => Rules;
+
+    /// <summary>The directory whose files the rules read: <see cref="Repository.Root"/>, or the probe's own.</summary>
+    public string Root { get; }
+
+    public IReadOnlyList<Assembly> ModuleAssemblies => moduleAssemblies.Value;
+
+    /// <summary>The C# sources, as <see cref="Tests.Sources.All"/> has them.</summary>
+    public IReadOnlyList<SyntaxTree> Sources => sources.Value;
 
     public static IReadOnlyList<IArchitectureRule> Rules { get; } =
         [.. typeof(ArchitectureModel).Assembly.GetTypes()
@@ -15,8 +55,66 @@ public sealed class ArchitectureModel
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .Select(type => (IArchitectureRule)Activator.CreateInstance(type)!)];
 
-    public static ArchitectureModel Load() =>
-        new([.. Directory.EnumerateFiles(AppContext.BaseDirectory, "FabricPilot.Modules.*.dll")
+    /// <summary>The rules a rule about the rules reads: <see cref="Rules"/>, or those a probe plants under tests/Architecture.Tests.</summary>
+    public IReadOnlyList<IArchitectureRule> DeclaredRules => Planted();
+
+    public static ArchitectureModel Load() => Load(_ => { });
+
+    /// <summary>The project, whose rules run their services with what <paramref name="configured"/> adds to them.</summary>
+    internal static ArchitectureModel Load(Action<IServiceCollection> configured) =>
+        new(
+            Repository.Root,
+            LoadModuleAssemblies,
+            () => Tests.Sources.All,
+            (entryPoints, environment) => entryPoints.Select(entryPoint => MappedHosts.Of(entryPoint, environment)))
+        {
+            Configured = configured,
+        };
+
+    /// <summary>
+    /// The services of each host by its entry point, in <paramref name="environment"/>, as <see cref="MappedHosts.Of"/>
+    /// builds them; a probe answers with the one host it plants, whatever the entry points.
+    /// </summary>
+    public IEnumerable<IServiceProvider> HostsOf(
+        IReadOnlyList<Type> entryPoints,
+        string environment) => hosts(entryPoints, environment);
+
+    /// <summary>
+    /// Adds the example of a <see cref="RuleProbe.Configuring"/> probe to the services a rule builds to run them; on the
+    /// project it adds nothing. Call it last, after everything the project registers. It reaches the services only: what
+    /// a host's Program.cs puts in its pipeline, and in which order, it does not change.
+    /// </summary>
+    public void Configure(IServiceCollection services) => Configured(services);
+
+    /// <summary>
+    /// A project under src that is no module's, by its assembly's name (<c>Contracts</c>), or the one a probe plants under
+    /// src/&lt;name&gt; in its place.
+    /// </summary>
+    public Assembly AssemblyNamed(string name) => Named(name) ?? Assembly.Load(name);
+
+    /// <summary>
+    /// The file of an assembly, for a rule that reads its metadata: one a probe compiles has no
+    /// <see cref="Assembly.Location"/>.
+    /// </summary>
+    public Stream ImageOf(Assembly assembly) => Image(assembly) ?? File.OpenRead(assembly.Location);
+
+    /// <summary>The name of a module's Domain assembly.</summary>
+    public static string DomainName(string module) => $"FabricPilot.Modules.{module}.Domain";
+
+    /// <summary>A module's assemblies: its Domain, Application, Infrastructure and Api, as far as it has them.</summary>
+    public IEnumerable<Assembly> AssembliesOf(string module) =>
+        ModuleAssemblies.Where(assembly => assembly.GetName().Name!.StartsWith(
+            $"FabricPilot.Modules.{module}.",
+            StringComparison.Ordinal));
+
+    /// <summary>A module's Domain assembly, or nothing for a module without one.</summary>
+    public IEnumerable<Assembly> DomainOf(string module) =>
+        ModuleAssemblies.Where(assembly => assembly.GetName().Name == DomainName(module));
+
+    private static IReadOnlyList<Assembly> LoadModuleAssemblies() =>
+        [.. Directory.EnumerateFiles(
+            AppContext.BaseDirectory,
+            "FabricPilot.Modules.*.dll")
             .Order(StringComparer.Ordinal)
-            .Select(Assembly.LoadFrom)]);
+            .Select(Assembly.LoadFrom)];
 }

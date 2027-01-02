@@ -17,6 +17,13 @@ public sealed class HttpTenantContext(IHttpContextAccessor accessor) : ITenantCo
 
     public bool WritesSharedRecords => TenantScope.WritesSharedRecords;
 
+    /// <summary>For work that has no request: only an explicit <see cref="TenantScope"/> gives it a tenant.</summary>
+    public static HttpTenantContext WithoutRequest()
+    {
+        var noRequest = new HttpContextAccessor();
+        return new HttpTenantContext(noRequest);
+    }
+
     private string? FromToken()
     {
         var tenants = accessor.HttpContext?.User.FindAll("groups")

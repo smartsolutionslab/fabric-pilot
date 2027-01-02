@@ -7,12 +7,24 @@ public sealed partial class IntegrationEventsAreVersionedRecords : IArchitecture
 {
     public string Description => "Every integration event is a record in Contracts deriving from IntegrationEvent, so its unit of work fills its metadata, and its name ends in V<number>.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedHappened.cs",
+        """
+        using FabricPilot.Contracts;
+
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public sealed record PlantedHappened : IntegrationEvent;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         var events = model.ModuleAssemblies
-            .Append(Assembly.Load("Contracts"))
+            .Append(model.AssemblyNamed("Contracts"))
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type is { IsClass: true, IsAbstract: false } && type.GetInterfaces().Any(contract => contract.FullName == "FabricPilot.Contracts.IIntegrationEvent"));
 
@@ -44,10 +56,7 @@ public sealed partial class IntegrationEventsAreVersionedRecords : IArchitecture
     {
         for (var baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
         {
-            if (baseType.FullName == "FabricPilot.Contracts.IntegrationEvent")
-            {
-                return true;
-            }
+            if (baseType.FullName == "FabricPilot.Contracts.IntegrationEvent") return true;
         }
 
         return false;

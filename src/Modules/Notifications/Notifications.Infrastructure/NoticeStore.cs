@@ -11,13 +11,21 @@ public sealed class NoticeStore(NotificationsDbContext context) : INoticeStore
 {
     public void Add(Notice notice) => context.Add(notice);
 
-    public async Task<Option<Notice>> FindCausedByAsync(Guid eventIdentifier, CancellationToken cancellationToken)
+    public async Task<Option<Notice>> FindCausedByAsync(
+        Guid eventIdentifier,
+        CancellationToken cancellationToken)
     {
-        var notice = await context.Set<Notice>().SingleOrDefaultAsync(candidate => candidate.CausingEvent == eventIdentifier, cancellationToken);
+        var notice = await context.Set<Notice>().SingleOrDefaultAsync(
+            candidate => candidate.CausingEvent == eventIdentifier,
+            cancellationToken);
         return notice is null ? Option<Notice>.None : Option<Notice>.Some(notice);
     }
 
-    public async Task<PagedResult<NoticeDto>> ListAsync(string recipient, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<PagedResult<NoticeDto>> ListAsync(
+        string recipient,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(recipient).IsNotNullOrWhiteSpace();
         Ensure.That(page).IsNotNull();

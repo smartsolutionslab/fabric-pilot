@@ -20,7 +20,12 @@ public sealed class Ticket : AggregateRoot<TicketId>
     private readonly List<Attachment> attachments = [];
 
     // The customer is an owned type, which EF Core sets after construction; Raise sets it at once.
-    private Ticket(TicketId id, string subject, string description, TicketPriority priority, DateTimeOffset raisedAt)
+    private Ticket(
+        TicketId id,
+        string subject,
+        string description,
+        TicketPriority priority,
+        DateTimeOffset raisedAt)
         : base(id)
     {
         Subject = subject;
@@ -61,8 +66,12 @@ public sealed class Ticket : AggregateRoot<TicketId>
         Ensure.That(subject).IsNotNull();
         Ensure.That(description).IsNotNull();
         Ensure.That(customer).IsNotNull();
-        Ensure.That(customer.UserId, nameof(customer)).IsNotNullOrWhiteSpace().HasMaxLength(TicketCustomer.MaximumUserIdLength);
-        Ensure.That(customer.Email, nameof(customer)).IsNotNullOrWhiteSpace().HasMaxLength(TicketCustomer.MaximumEmailLength);
+        Ensure.That(
+            customer.UserId,
+            nameof(customer)).IsNotNullOrWhiteSpace().HasMaxLength(TicketCustomer.MaximumUserIdLength);
+        Ensure.That(
+            customer.Email,
+            nameof(customer)).IsNotNullOrWhiteSpace().HasMaxLength(TicketCustomer.MaximumEmailLength);
         Ensure.That(attachments).IsNotNull();
 
         subject = subject.Trim();
@@ -77,19 +86,13 @@ public sealed class Ticket : AggregateRoot<TicketId>
             return Failure(TicketErrors.InvalidDescription(MaximumDescriptionLength));
         }
 
-        if (attachments.Count > MaximumAttachments)
-        {
-            return Failure(TicketErrors.TooManyAttachments(MaximumAttachments));
-        }
+        if (attachments.Count > MaximumAttachments) return Failure(TicketErrors.TooManyAttachments(MaximumAttachments));
 
         var ticket = new Ticket(id, subject, description, priority, raisedAt) { Customer = customer };
         foreach (var (position, file) in attachments.Index())
         {
             var attachment = Attachment.From(file, position + 1);
-            if (attachment.IsFailure)
-            {
-                return Failure(attachment.Error);
-            }
+            if (attachment.IsFailure) return Failure(attachment.Error);
 
             ticket.attachments.Add(attachment.Value);
         }
@@ -101,10 +104,7 @@ public sealed class Ticket : AggregateRoot<TicketId>
     /// <summary>Moves the ticket to the status; whether it changed, which it does not when it has that status already.</summary>
     public bool ChangeStatus(TicketStatus status)
     {
-        if (status == Status)
-        {
-            return false;
-        }
+        if (status == Status) return false;
 
         var previous = Status;
         Status = status;
@@ -126,10 +126,7 @@ public sealed class Ticket : AggregateRoot<TicketId>
             return Failure(TicketErrors.InvalidAssignee(MaximumAssigneeLength));
         }
 
-        if (assignee == Assignee)
-        {
-            return Success(false);
-        }
+        if (assignee == Assignee) return Success(false);
 
         Assignee = assignee;
         Raise(new TicketAssigned(Id, assignee));

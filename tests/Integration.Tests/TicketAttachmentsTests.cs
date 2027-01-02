@@ -10,6 +10,7 @@ namespace FabricPilot.Integration.Tests;
 /// Raising a ticket with attachments through the host, against the AppHost's database and its Azurite blob storage:
 /// the files go to blob storage and come back unchanged, only within the tenant that raised the ticket.
 /// </summary>
+[Trait("Module", "Tickets")]
 public class TicketAttachmentsTests(AspireFixture aspire)
 {
     private const long SizeLimit = 10 * 1024 * 1024;
@@ -24,10 +25,16 @@ public class TicketAttachmentsTests(AspireFixture aspire)
         var screenshot = Bytes(70_000);
         var log = Encoding.UTF8.GetBytes("2026-11-12 09:30 error 42\n");
 
-        using var form = Form(subject, "High", ("screenshot.png", "image/png", screenshot), ("app.log", "text/plain", log));
+        using var form = Form(
+            subject,
+            "High",
+            ("screenshot.png", "image/png", screenshot),
+            ("app.log", "text/plain", log));
         using var raised = await client.PostAsync(Tickets, form, TestContext.Current.CancellationToken);
 
-        raised.StatusCode.ShouldBe(HttpStatusCode.Created, await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        raised.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await raised.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var id = await raised.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
         raised.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe($"/tickets/tickets/{id}");
 
@@ -44,7 +51,9 @@ public class TicketAttachmentsTests(AspireFixture aspire)
 
         foreach (var (attachment, expected) in attachments.Zip([screenshot, log]))
         {
-            using var download = await client.GetAsync(new Uri($"/tickets/tickets/{id}/attachments/{attachment!["id"]!.GetValue<Guid>()}", UriKind.Relative), TestContext.Current.CancellationToken);
+            using var download = await client.GetAsync(
+                new Uri($"/tickets/tickets/{id}/attachments/{attachment!["id"]!.GetValue<Guid>()}", UriKind.Relative),
+                TestContext.Current.CancellationToken);
 
             download.StatusCode.ShouldBe(HttpStatusCode.OK);
             download.Content.Headers.ContentDisposition.ShouldNotBeNull().DispositionType.ShouldBe("attachment");
@@ -73,12 +82,16 @@ public class TicketAttachmentsTests(AspireFixture aspire)
     public async Task A_ticket_with_the_most_attachments_each_of_the_largest_size_is_raised()
     {
         using var client = await aspire.CreateHostClientAsync("developer");
-        var files = Enumerable.Range(1, 5).Select(number => ($"part{number}.bin", "application/octet-stream", new byte[SizeLimit])).ToArray();
+        var files = Enumerable.Range(
+            1,
+            5).Select(number => ($"part{number}.bin", "application/octet-stream", new byte[SizeLimit])).ToArray();
 
         using var form = Form($"Largest {Guid.CreateVersion7()}", "Normal", files);
         using var response = await client.PostAsync(Tickets, form, TestContext.Current.CancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -86,14 +99,21 @@ public class TicketAttachmentsTests(AspireFixture aspire)
     {
         using var tenantA = await aspire.CreateHostClientAsync("developer");
         using var tenantB = await aspire.CreateHostClientAsync("developer-b");
-        using var form = Form($"Tenant A only {Guid.CreateVersion7()}", "Low", ("secret.txt", "text/plain", Encoding.UTF8.GetBytes("tenant a")));
+        using var form = Form(
+            $"Tenant A only {Guid.CreateVersion7()}",
+            "Low",
+            ("secret.txt", "text/plain", Encoding.UTF8.GetBytes("tenant a")));
         using var raised = await tenantA.PostAsync(Tickets, form, TestContext.Current.CancellationToken);
         raised.StatusCode.ShouldBe(HttpStatusCode.Created);
         var id = await raised.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
         var attachment = (await Json(tenantA, $"/tickets/tickets/{id}"))["attachments"]![0]!["id"]!.GetValue<Guid>();
 
-        using var ticket = await tenantB.GetAsync(new Uri($"/tickets/tickets/{id}", UriKind.Relative), TestContext.Current.CancellationToken);
-        using var download = await tenantB.GetAsync(new Uri($"/tickets/tickets/{id}/attachments/{attachment}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var ticket = await tenantB.GetAsync(
+            new Uri($"/tickets/tickets/{id}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        using var download = await tenantB.GetAsync(
+            new Uri($"/tickets/tickets/{id}/attachments/{attachment}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
         var list = await Json(tenantB, "/tickets/tickets?page=1&pageSize=100");
 
         ticket.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -113,7 +133,9 @@ public class TicketAttachmentsTests(AspireFixture aspire)
         }
 
         var newestFirst = RaisedAt(await Json(client, "/tickets/tickets?page=1&pageSize=100"));
-        var oldestFirst = RaisedAt(await Json(client, "/tickets/tickets?page=1&pageSize=100&sortBy=RaisedAt&sortDirection=Ascending"));
+        var oldestFirst = RaisedAt(await Json(
+            client,
+            "/tickets/tickets?page=1&pageSize=100&sortBy=RaisedAt&sortDirection=Ascending"));
 
         newestFirst.Count.ShouldBeGreaterThan(1);
         newestFirst.ShouldBe([.. newestFirst.OrderDescending()]);
@@ -129,7 +151,9 @@ public class TicketAttachmentsTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync("developer");
 
-        using var response = await client.GetAsync(new Uri($"/tickets/tickets?{sort}", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri($"/tickets/tickets?{sort}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -145,7 +169,10 @@ public class TicketAttachmentsTests(AspireFixture aspire)
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    private static MultipartFormDataContent Form(string subject, string priority, params (string FileName, string ContentType, byte[] Content)[] files)
+    private static MultipartFormDataContent Form(
+        string subject,
+        string priority,
+        params (string FileName, string ContentType, byte[] Content)[] files)
     {
         var form = new MultipartFormDataContent
         {
@@ -169,9 +196,13 @@ public class TicketAttachmentsTests(AspireFixture aspire)
     private static List<DateTimeOffset> RaisedAt(JsonObject list) =>
         [.. list["items"]!.AsArray().Select(item => item!["raisedAt"]!.GetValue<DateTimeOffset>())];
 
-    private static async Task<JsonObject> Json(HttpClient client, string path)
+    private static async Task<JsonObject> Json(
+        HttpClient client,
+        string path)
     {
-        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri(path, UriKind.Relative),
+            TestContext.Current.CancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, $"GET {path}");
         return (await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!;
     }

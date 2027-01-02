@@ -12,7 +12,11 @@ public sealed class NotificationsDbContextFactory : IDesignTimeDbContextFactory<
         const string connectionString = "Server=localhost";
         const string schema = NotificationsDbContext.Schema;
         var options = new DbContextOptionsBuilder<NotificationsDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new NotificationsDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new NotificationsDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

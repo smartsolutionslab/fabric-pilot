@@ -9,16 +9,17 @@ namespace FabricPilot.Evals;
 /// </summary>
 public sealed class EvalPassages(EvalExample example) : IArticlePassages
 {
-    public Task<IReadOnlyList<ArticlePassage>> NearestAsync(string question, int count, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ArticlePassage>> NearestAsync(
+        string question,
+        int count,
+        CancellationToken cancellationToken)
     {
         Ensure.That(example).IsNotNull();
 
-        if (example.GroundingContext is not { } article)
-        {
-            return Task.FromResult<IReadOnlyList<ArticlePassage>>([]);
-        }
+        if (example.GroundingContext is not { } article) return Task.FromResult<IReadOnlyList<ArticlePassage>>([]);
 
         var title = article.Split('\n', 2)[0].Trim();
-        return Task.FromResult<IReadOnlyList<ArticlePassage>>([new ArticlePassage(ArticleId.New(), title, article)]);
+        var passage = new ArticlePassage(ArticleId.New(), title, article);
+        return Task.FromResult<IReadOnlyList<ArticlePassage>>([passage]);
     }
 }

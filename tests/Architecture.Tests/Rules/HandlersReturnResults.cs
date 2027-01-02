@@ -6,6 +6,21 @@ public sealed class HandlersReturnResults : IArchitectureRule
 {
     public string Description => "Every handler in an Application assembly returns a Result.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Application");
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedHandler.cs",
+        """
+        using System.Threading.Tasks;
+
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public sealed class PlantedHandler
+        {
+            public Task<string> HandleAsync() => Task.FromResult("planted");
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -13,7 +28,9 @@ public sealed class HandlersReturnResults : IArchitectureRule
         var handlers = model.ModuleAssemblies
             .Where(assembly => assembly.GetName().Name!.EndsWith(".Application", StringComparison.Ordinal))
             .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type is { IsClass: true, IsAbstract: false } && type.Name.EndsWith("Handler", StringComparison.Ordinal));
+            .Where(type => type is { IsClass: true, IsAbstract: false } && type.Name.EndsWith(
+                "Handler",
+                StringComparison.Ordinal));
 
         foreach (var handler in handlers)
         {

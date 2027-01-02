@@ -5,6 +5,7 @@ using Aspire.Hosting.Testing;
 namespace FabricPilot.Integration.Tests;
 
 /// <summary>The AppHost's blob storage as a developer runs it, read from the application model without starting it.</summary>
+[Trait("Scope", "Platform")]
 public class BlobStorageTests
 {
     /// <summary>

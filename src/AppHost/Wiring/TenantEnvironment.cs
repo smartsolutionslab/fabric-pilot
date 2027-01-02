@@ -1,17 +1,21 @@
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 
 namespace Aspire.Hosting;
 
 /// <summary>The tenants staff may write for (ForTenant()), given to the host as Tenancy:Tenants, one entry each.</summary>
 internal static class TenantEnvironment
 {
-    public static IResourceBuilder<ProjectResource> WithTenants(this IResourceBuilder<ProjectResource> project, IReadOnlyList<string> tenants)
+    extension(IResourceBuilder<DotnetProjectResource> project)
     {
-        for (var index = 0; index < tenants.Count; index++)
+        public IResourceBuilder<DotnetProjectResource> WithTenants(IReadOnlyList<string> tenants)
         {
-            project.WithEnvironment($"Tenancy__Tenants__{index}", tenants[index]);
-        }
+            for (var index = 0; index < tenants.Count; index++)
+            {
+                project.WithEnvironment($"Tenancy__Tenants__{index}", tenants[index]);
+            }
 
-        return project;
+            return project;
+        }
     }
 }

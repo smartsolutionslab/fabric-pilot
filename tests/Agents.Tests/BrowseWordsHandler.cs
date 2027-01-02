@@ -4,7 +4,9 @@ namespace FabricPilot.Agents.Tests;
 
 public sealed class BrowseWordsHandler : IQueryHandler<BrowseWords, Result<PagedResult<string>, ApiError>>
 {
-    public Task<Result<PagedResult<string>, ApiError>> HandleAsync(BrowseWords query, CancellationToken cancellationToken)
+    public Task<Result<PagedResult<string>, ApiError>> HandleAsync(
+        BrowseWords query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 

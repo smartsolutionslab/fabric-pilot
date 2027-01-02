@@ -20,7 +20,11 @@ public sealed record TenantGroup
     /// <summary>None for an id that is empty, a dot segment, or holds a separator, any of which could name another group.</summary>
     public static Option<TenantGroup> For(string tenantId)
     {
-        if (string.IsNullOrWhiteSpace(tenantId) || tenantId is "." or ".." || tenantId.Contains('/', StringComparison.Ordinal) || tenantId.Contains('\\', StringComparison.Ordinal))
+        if (string.IsNullOrWhiteSpace(tenantId) || tenantId is "." or ".." || tenantId.Contains(
+            '/',
+            StringComparison.Ordinal) || tenantId.Contains(
+            '\\',
+            StringComparison.Ordinal))
         {
             return Option<TenantGroup>.None;
         }

@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 var builder = Host.CreateApplicationBuilder(args);
 builder.AddServiceDefaults();
 
-var types = Directory.EnumerateFiles(AppContext.BaseDirectory, "FabricPilot.Modules.*.Infrastructure.dll")
+var types = Directory.EnumerateFiles(
+    AppContext.BaseDirectory,
+    "FabricPilot.Modules.*.Infrastructure.dll")
     .Order(StringComparer.Ordinal)
     .Select(Assembly.LoadFrom)
     .SelectMany(assembly => assembly.GetTypes())
@@ -32,5 +34,6 @@ await host.Services.CreateVectorTablesAsync(contexts);
 foreach (var dataMigration in dataMigrations)
 {
     await using var scope = host.Services.CreateAsyncScope();
-    await ((IDataMigration)ActivatorUtilities.CreateInstance(scope.ServiceProvider, dataMigration)).RunAsync(CancellationToken.None);
+    var step = (IDataMigration)ActivatorUtilities.CreateInstance(scope.ServiceProvider, dataMigration);
+    await step.RunAsync(CancellationToken.None);
 }

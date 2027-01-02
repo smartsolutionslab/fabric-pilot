@@ -16,7 +16,9 @@ public class ListTenantUsersTests
         var second = DirectoryUsers.User(DirectoryUsers.NewId(), TenantA, "customer-user");
         var third = DirectoryUsers.User(DirectoryUsers.NewId(), TenantA);
         var directory = DirectoryUsers.Knowing(first, second, third);
-        directory.ListMembersAsync(Arg.Is<TenantGroup>(group => group.Path == "/tenants/tenant-a"), Arg.Any<CancellationToken>())
+        directory.ListMembersAsync(
+            Arg.Is<TenantGroup>(group => group.Path == "/tenants/tenant-a"),
+            Arg.Any<CancellationToken>())
             .Returns([first.Id, second.Id, third.Id]);
 
         var firstPage = await Handle(directory, "tenant-a", new ListTenantUsers(Page.First, Size(2)));
@@ -47,10 +49,19 @@ public class ListTenantUsersTests
         directory.ReceivedCalls().ShouldBeEmpty();
     }
 
-    private static Task<Result<PagedResult<FabricPilot.Modules.Identity.Application.DTOs.TenantUserDto>, ApiError>> Handle(ITenantUserDirectory directory, string? tenantId, ListTenantUsers query) =>
-        new ListTenantUsersHandler(DirectoryUsers.Tenant(tenantId), directory).HandleAsync(query, TestContext.Current.CancellationToken);
+    private static Task<Result<PagedResult<FabricPilot.Modules.Identity.Application.DTOs.TenantUserDto>, ApiError>> Handle(
+        ITenantUserDirectory directory,
+        string? tenantId,
+        ListTenantUsers query) =>
+        new ListTenantUsersHandler(DirectoryUsers.Tenant(tenantId), directory).HandleAsync(
+            query,
+            TestContext.Current.CancellationToken);
 
-    private static PageSize Size(int value) => PageSize.TryFrom(value, out var size) ? size : throw new InvalidOperationException();
+    private static PageSize Size(int value) => PageSize.TryFrom(
+        value,
+        out var size) ? size : throw new InvalidOperationException();
 
-    private static Page PageNumber(int value) => Page.TryFrom(value, out var page) ? page : throw new InvalidOperationException();
+    private static Page PageNumber(int value) => Page.TryFrom(
+        value,
+        out var page) ? page : throw new InvalidOperationException();
 }

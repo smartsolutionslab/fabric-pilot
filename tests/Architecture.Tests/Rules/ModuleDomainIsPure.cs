@@ -1,0 +1,34 @@
+namespace FabricPilot.Architecture.Tests.Rules;
+
+/// <summary>Checks one module that chose ddd: each has a class of its own, so another module may choose another style.</summary>
+public abstract class ModuleDomainIsPure(string module) : IArchitectureRule
+{
+    public string Description => $"The {module} module is domain-driven: its Domain project references nothing but the BCL, Kernel and BuildingBlocks.Domain.";
+
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModule(model, module, "Domain");
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        $"src/Modules/{module}/{module}.Domain/PlantedRules.cs",
+        $"namespace FabricPilot.Modules.{module}.Domain;"
+            + " public static class PlantedRules { public static int Size() => global::Planted.Library.Size(); }").With(
+        "src/Planted/Library.cs",
+        "namespace Planted; public static class Library { public static int Size() => 1; }");
+
+    public IEnumerable<string> Violations(ArchitectureModel model)
+    {
+        Ensure.That(model).IsNotNull();
+
+        foreach (var reference in model.DomainOf(module)
+            .SelectMany(assembly => assembly.GetReferencedAssemblies())
+            .Select(reference => reference.Name!)
+            .Where(name => !IsAllowed(name))
+            .Order(StringComparer.Ordinal))
+        {
+            yield return $"{ArchitectureModel.DomainName(module)} references {reference}.";
+        }
+    }
+
+    private static bool IsAllowed(string name) =>
+        name is "netstandard" or "mscorlib" or "System" or "FabricPilot.Kernel" or "FabricPilot.BuildingBlocks.Domain"
+        || name.StartsWith("System.", StringComparison.Ordinal);
+}

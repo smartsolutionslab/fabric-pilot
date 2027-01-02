@@ -10,7 +10,12 @@ namespace FabricPilot.Modules.Knowledge.Infrastructure;
 /// </summary>
 public sealed class SharedArticleIndex(SharedVectorIndex<KnowledgeDbContext> index) : IArticleIndex
 {
-    public Task IndexAsync(string key, string text, CancellationToken cancellationToken) => index.IndexAsync(key, text, cancellationToken);
+    public Task IndexAsync(
+        string key,
+        string text,
+        CancellationToken cancellationToken) => index.IndexAsync(key, text, cancellationToken);
 
-    public Task RemoveAsync(string key, CancellationToken cancellationToken) => index.RemoveAsync(key, cancellationToken);
+    public Task RemoveAsync(
+        string key,
+        CancellationToken cancellationToken) => index.RemoveAsync(key, cancellationToken);
 }

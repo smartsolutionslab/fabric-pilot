@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The tests of the shared test doubles under tests/Fakes that need no other project: the loopback HTTP server. -->
+  <PropertyGroup>
+    <RootNamespace>FabricPilot.Fakes.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Fakes/Fakes.csproj" />
+  </ItemGroup>
+
+</Project>

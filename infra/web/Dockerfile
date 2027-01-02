@@ -4,7 +4,8 @@
 
 FROM node:26-alpine AS build
 WORKDIR /web
-RUN corepack enable
+# web/package.json pins pnpm; Node.js ships no corepack since 25.
+RUN npm install --global pnpm@10.34.10
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 COPY web/app/package.json app/
 RUN pnpm install --frozen-lockfile

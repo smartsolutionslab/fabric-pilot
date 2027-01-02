@@ -14,15 +14,14 @@ public sealed class ArticleLocks(ArticleLockConnections connections) : IArticleL
     /// <summary>How many article changes one host runs at once; one more is refused until one of them is done.</summary>
     public const int Capacity = 10;
 
-    public async Task<Option<IAsyncDisposable>> TryAcquireAsync(ArticleId article, CancellationToken cancellationToken)
+    public async Task<Option<IAsyncDisposable>> TryAcquireAsync(
+        ArticleId article,
+        CancellationToken cancellationToken)
     {
         Ensure.That(article).IsNotNull();
 
         var opened = await connections.TryOpenAsync(cancellationToken);
-        if (!opened.HasValue)
-        {
-            return Option<IAsyncDisposable>.None;
-        }
+        if (!opened.HasValue) return Option<IAsyncDisposable>.None;
 
         var lease = opened.Value;
         var key = KeyOf(article);
@@ -52,7 +51,9 @@ public sealed class ArticleLocks(ArticleLockConnections connections) : IArticleL
         return BitConverter.ToInt64(bytes, 0) ^ BitConverter.ToInt64(bytes, 8);
     }
 
-    private sealed class Held(ArticleLockConnections.Lease lease, long key) : IAsyncDisposable
+    private sealed class Held(
+        ArticleLockConnections.Lease lease,
+        long key) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {

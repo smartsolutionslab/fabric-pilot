@@ -6,7 +6,9 @@ namespace FabricPilot.Modules.Knowledge.Application.Queries.GetPublishedArticle;
 
 public sealed class GetPublishedArticleHandler(IArticleStore articles) : IQueryHandler<GetPublishedArticle, Result<ArticleDto, ApiError>>
 {
-    public async Task<Result<ArticleDto, ApiError>> HandleAsync(GetPublishedArticle query, CancellationToken cancellationToken)
+    public async Task<Result<ArticleDto, ApiError>> HandleAsync(
+        GetPublishedArticle query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 

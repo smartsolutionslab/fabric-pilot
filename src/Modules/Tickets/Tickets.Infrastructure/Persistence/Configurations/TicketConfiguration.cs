@@ -16,7 +16,9 @@ public sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
 
         builder.ToTable("tickets");
         builder.HasKey(ticket => ticket.Id);
-        builder.Property(ticket => ticket.Id).HasColumnName("id").HasConversion(id => id.Value, value => new TicketId(value)).ValueGeneratedNever();
+        builder.Property(ticket => ticket.Id).HasColumnName("id").HasConversion(
+            id => id.Value,
+            value => new TicketId(value)).ValueGeneratedNever();
         builder.Property(ticket => ticket.Subject).HasColumnName("subject").HasMaxLength(Ticket.MaximumSubjectLength).IsRequired();
         builder.Property(ticket => ticket.Description).HasColumnName("description").HasMaxLength(Ticket.MaximumDescriptionLength).IsRequired();
         builder.Property(ticket => ticket.Priority).HasColumnName("priority").HasConversion<string>().HasMaxLength(16).IsRequired();
@@ -39,7 +41,9 @@ public sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
             attachments.ToTable("ticket_attachments");
             attachments.WithOwner().HasForeignKey("ticket_id");
             attachments.HasKey(attachment => attachment.Id);
-            attachments.Property(attachment => attachment.Id).HasColumnName("id").HasConversion(id => id.Value, value => new AttachmentId(value)).ValueGeneratedNever();
+            attachments.Property(attachment => attachment.Id).HasColumnName("id").HasConversion(
+                id => id.Value,
+                value => new AttachmentId(value)).ValueGeneratedNever();
             attachments.Property(attachment => attachment.Position).HasColumnName("position").IsRequired();
             attachments.Property(attachment => attachment.FileName).HasColumnName("file_name").HasMaxLength(Attachment.MaximumFileNameLength).IsRequired();
             attachments.Property(attachment => attachment.ContentType).HasColumnName("content_type").HasMaxLength(Attachment.MaximumContentTypeLength).IsRequired();

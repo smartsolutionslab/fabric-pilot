@@ -11,7 +11,9 @@ public sealed class VectorTablesTests(ApplicationDatabase database)
     [Fact]
     public async Task Every_modules_schema_has_an_embeddings_table_of_the_models_size_with_an_hnsw_cosine_index()
     {
-        var schemas = Directory.EnumerateFiles(AppContext.BaseDirectory, "FabricPilot.Modules.*.Infrastructure.dll")
+        var schemas = Directory.EnumerateFiles(
+            AppContext.BaseDirectory,
+            "FabricPilot.Modules.*.Infrastructure.dll")
             .Order(StringComparer.Ordinal)
             .Select(Assembly.LoadFrom)
             .SelectMany(assembly => assembly.GetTypes())
@@ -45,13 +47,15 @@ public sealed class VectorTablesTests(ApplicationDatabase database)
     private async Task<List<string>> ProblemsAsync(string schema)
     {
         List<string> problems = [];
-        var column = await ScalarAsync($"SELECT format_type(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = to_regclass('{VectorTables.Table(schema).Replace("'", "''", StringComparison.Ordinal)}') AND attname = 'embedding'");
+        var column = await ScalarAsync(
+            $"SELECT format_type(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = to_regclass('{VectorTables.Table(schema).Replace("'", "''", StringComparison.Ordinal)}') AND attname = 'embedding'");
         if (column != $"vector({VectorTables.Dimensions})")
         {
             problems.Add($"{schema}.embeddings has no embedding column of vector({VectorTables.Dimensions}) but '{column}'.");
         }
 
-        var index = await ScalarAsync($"SELECT string_agg(indexdef, '; ') FROM pg_indexes WHERE schemaname = '{schema.Replace("'", "''", StringComparison.Ordinal)}' AND tablename = 'embeddings'");
+        var index = await ScalarAsync(
+            $"SELECT string_agg(indexdef, '; ') FROM pg_indexes WHERE schemaname = '{schema.Replace("'", "''", StringComparison.Ordinal)}' AND tablename = 'embeddings'");
         if (index?.Contains("USING hnsw (embedding vector_cosine_ops)", StringComparison.Ordinal) != true)
         {
             problems.Add($"{schema}.embeddings has no HNSW cosine index: '{index}'.");

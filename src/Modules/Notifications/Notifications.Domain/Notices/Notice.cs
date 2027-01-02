@@ -20,7 +20,13 @@ public sealed class Notice : AggregateRoot<NoticeId>
     /// </summary>
     public static readonly TimeSpan EmailSendDeadline = TimeSpan.FromSeconds(30);
 
-    private Notice(NoticeId id, Guid causingEvent, string recipient, Guid ticketId, string text, DateTimeOffset createdAt)
+    private Notice(
+        NoticeId id,
+        Guid causingEvent,
+        string recipient,
+        Guid ticketId,
+        string text,
+        DateTimeOffset createdAt)
         : base(id)
     {
         CausingEvent = causingEvent;
@@ -63,7 +69,13 @@ public sealed class Notice : AggregateRoot<NoticeId>
         Ensure.That(ticketSubject).IsNotNull();
         Ensure.That(status).IsNotNullOrWhiteSpace();
 
-        return new Notice(id, causingEvent, recipient, ticketId, $"Your ticket \"{ticketSubject}\" is now {status}.", createdAt);
+        return new Notice(
+            id,
+            causingEvent,
+            recipient,
+            ticketId,
+            $"Your ticket \"{ticketSubject}\" is now {status}.",
+            createdAt);
     }
 
     /// <summary>
@@ -72,10 +84,7 @@ public sealed class Notice : AggregateRoot<NoticeId>
     /// </summary>
     public bool TryClaimEmail(DateTimeOffset now)
     {
-        if (IsEmailed || (EmailClaimedAt is { } claimedAt && now - claimedAt < EmailClaimLease))
-        {
-            return false;
-        }
+        if (IsEmailed || (EmailClaimedAt is { } claimedAt && now - claimedAt < EmailClaimLease)) return false;
 
         EmailClaimedAt = now;
         return true;

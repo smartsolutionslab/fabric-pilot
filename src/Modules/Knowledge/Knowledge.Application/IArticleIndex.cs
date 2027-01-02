@@ -8,8 +8,13 @@ namespace FabricPilot.Modules.Knowledge.Application;
 public interface IArticleIndex
 {
     /// <summary>Embeds the text and stores it under the key, replacing what the key held.</summary>
-    Task IndexAsync(string key, string text, CancellationToken cancellationToken);
+    Task IndexAsync(
+        string key,
+        string text,
+        CancellationToken cancellationToken);
 
     /// <summary>Removes what the key holds, if anything.</summary>
-    Task RemoveAsync(string key, CancellationToken cancellationToken);
+    Task RemoveAsync(
+        string key,
+        CancellationToken cancellationToken);
 }

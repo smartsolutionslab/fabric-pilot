@@ -62,10 +62,13 @@ public class ArticleCommandsTests
         var article = articles.Saved.ShouldHaveSingleItem();
         article.State.ShouldBe(ArticleState.Published);
         article.PublishedAt.ShouldBe(Now.AddHours(1));
-        index.Chunks.ShouldBe(new Dictionary<string, string>
+        Dictionary<string, string> chunks = new()
         {
-            [ArticleChunks.Key(article.Id, 0)] = "Resetting a password\n\nOpen the sign-in page.\n\nChoose Forgot password.",
-        });
+            [ArticleChunks.Key(
+                article.Id,
+                0)] = "Resetting a password\n\nOpen the sign-in page.\n\nChoose Forgot password.",
+        };
+        index.Chunks.ShouldBe(chunks);
         unitOfWork.Published.ShouldHaveSingleItem().ShouldBe(new ArticlePublishedV1(id, "Resetting a password"));
         unitOfWork.Commits.ShouldBe(3);
     }
@@ -125,10 +128,11 @@ public class ArticleCommandsTests
 
         result.IsSuccess.ShouldBeTrue();
         var article = articles.Saved.ShouldHaveSingleItem();
-        index.Chunks.ShouldBe(new Dictionary<string, string>
+        Dictionary<string, string> chunks = new()
         {
             [ArticleChunks.Key(article.Id, 0)] = "Shorter\n\nOne paragraph now.",
-        });
+        };
+        index.Chunks.ShouldBe(chunks);
         unitOfWork.Published.Count.ShouldBe(1);
     }
 
@@ -203,7 +207,8 @@ public class ArticleCommandsTests
         await Publish(id);
         await Edit(id, "Title", "New body");
 
-        locks.Locked.ShouldBe([new ArticleId(id), new ArticleId(id)]);
+        var article = new ArticleId(id);
+        locks.Locked.ShouldBe([article, article]);
         locks.Held.ShouldBe(0);
         index.WritesOutsideTheLock.ShouldBe(0);
     }
@@ -288,12 +293,23 @@ public class ArticleCommandsTests
         unitOfWork.Commits.ShouldBe(1);
     }
 
-    private Task<Result<Guid, ApiError>> Write(string title, string body) =>
-        new WriteArticleHandler(articles, unitOfWork, time).HandleAsync(new WriteArticle(title, body), TestContext.Current.CancellationToken);
+    private Task<Result<Guid, ApiError>> Write(
+        string title,
+        string body) =>
+        new WriteArticleHandler(articles, unitOfWork, time).HandleAsync(
+            new WriteArticle(title, body),
+            TestContext.Current.CancellationToken);
 
     private Task<Result<Unit, ApiError>> Publish(Guid id) =>
-        new PublishArticleHandler(articles, index, locks, unitOfWork, time).HandleAsync(new PublishArticle(id), TestContext.Current.CancellationToken);
+        new PublishArticleHandler(articles, index, locks, unitOfWork, time).HandleAsync(
+            new PublishArticle(id),
+            TestContext.Current.CancellationToken);
 
-    private Task<Result<Unit, ApiError>> Edit(Guid id, string title, string body) =>
-        new EditArticleHandler(articles, index, locks, unitOfWork, time).HandleAsync(new EditArticle(id, title, body), TestContext.Current.CancellationToken);
+    private Task<Result<Unit, ApiError>> Edit(
+        Guid id,
+        string title,
+        string body) =>
+        new EditArticleHandler(articles, index, locks, unitOfWork, time).HandleAsync(
+            new EditArticle(id, title, body),
+            TestContext.Current.CancellationToken);
 }

@@ -21,6 +21,29 @@ public sealed class EveryAgentToolRequestIsValid : IArchitectureRule
 
     public string Description => "Every command or query a module makes an agent's tool of is one DispatcherTool accepts: a command or query, with no Option inside a collection or dictionary.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedAgent.cs",
+        """
+        using FabricPilot.BuildingBlocks.Agents;
+        using FabricPilot.BuildingBlocks.Messaging;
+        using Microsoft.Extensions.AI;
+
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public static class PlantedAgent
+        {
+            public static AITool Tool(IDispatcher dispatcher) => DispatcherTool.For<PlantedText>(dispatcher, "planted");
+        }
+        """).With(
+        "src/Modules/Planted/Planted.Application/PlantedText.cs",
+        """
+        namespace FabricPilot.Modules.Planted.Application;
+
+        public sealed record PlantedText;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -50,7 +73,10 @@ public sealed class EveryAgentToolRequestIsValid : IArchitectureRule
             position += twoBytes ? 2 : 1;
 
             if ((code == OpCodes.Call || code == OpCodes.Callvirt)
-                && method.Module.ResolveMember(BitConverter.ToInt32(il, position), typeArguments, methodArguments) is MethodInfo { IsGenericMethod: true } called
+                && method.Module.ResolveMember(
+                    BitConverter.ToInt32(il, position),
+                    typeArguments,
+                    methodArguments) is MethodInfo { IsGenericMethod: true } called
                 && called.DeclaringType == typeof(DispatcherTool)
                 && called.Name == nameof(DispatcherTool.For))
             {
@@ -61,13 +87,16 @@ public sealed class EveryAgentToolRequestIsValid : IArchitectureRule
         }
     }
 
-    private static int OperandSize(OpCode code, byte[] il, int position) => code.OperandType switch
-    {
-        OperandType.InlineNone => 0,
-        OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-        OperandType.InlineVar => 2,
-        OperandType.InlineI8 or OperandType.InlineR => 8,
-        OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-        _ => 4,
-    };
+    private static int OperandSize(
+        OpCode code,
+        byte[] il,
+        int position) => code.OperandType switch
+        {
+            OperandType.InlineNone => 0,
+            OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+            OperandType.InlineVar => 2,
+            OperandType.InlineI8 or OperandType.InlineR => 8,
+            OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
+            _ => 4,
+        };
 }

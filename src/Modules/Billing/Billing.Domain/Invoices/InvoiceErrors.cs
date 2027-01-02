@@ -7,10 +7,15 @@ public static class InvoiceErrors
 
     public static InvoiceError InvalidCurrency(string currency) => new InvalidCurrency(currency);
 
-    public static InvoiceError DueBeforeIssued(DateOnly issuedOn, DateOnly dueOn) => new DueBeforeIssued(issuedOn, dueOn);
+    public static InvoiceError DueBeforeIssued(
+        DateOnly issuedOn,
+        DateOnly dueOn) => new DueBeforeIssued(issuedOn, dueOn);
 
     public static InvoiceError InvalidLineCount(int maximum) => new InvalidLineCount(maximum);
 
-    public static InvoiceError InvalidLine(int maximumDescriptionLength, int maximumQuantity, decimal maximumUnitPrice) =>
+    public static InvoiceError InvalidLine(
+        int maximumDescriptionLength,
+        int maximumQuantity,
+        decimal maximumUnitPrice) =>
         new InvalidInvoiceLine(maximumDescriptionLength, maximumQuantity, maximumUnitPrice);
 }
